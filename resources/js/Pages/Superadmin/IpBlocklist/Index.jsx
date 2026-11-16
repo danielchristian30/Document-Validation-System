@@ -161,7 +161,10 @@ export default function IPBlocklistIndex({
     const [showModal, setShowModal] = useState(false);
     const [selectedUnblockIP, setSelectedUnblockIP] = useState(null);
 
-    const availableReasons = reasonOptions.length > 0 ? reasonOptions : HARDCODED_REASON_OPTIONS;
+    // State untuk mendeteksi apakah Superadmin memilih opsi "Lainnya (Ketik Manual)"
+    const [isCustomReason, setIsCustomReason] = useState(false);
+
+    const availableReasons = reasonOptions;
 
     const { data, setData, post, processing, reset, errors } = useForm({
         ip_address: '',
@@ -195,7 +198,18 @@ export default function IPBlocklistIndex({
 
     const closeModal = () => {
         setShowModal(false);
+        setIsCustomReason(false);
         reset();
+    };
+
+    const handleSelectReason = (selectedOption) => {
+        if (selectedOption === 'Lainnya...') {
+            setIsCustomReason(true);
+            setData('reason', ''); // Kosongkan agar siap diketik manual
+        } else {
+            setIsCustomReason(false);
+            setData('reason', selectedOption);
+        }
     };
 
     const handleSubmit = (event) => {
@@ -633,7 +647,7 @@ export default function IPBlocklistIndex({
                                 )}
                             </div>
 
-                            {/* Dropdown Custom dengan Animasi Meluncur Turun */}
+                            {/* Dropdown Custom dengan Pilihan "Lainnya (Ketik Manual)" */}
                             <div>
                                 <label className="block text-xs font-semibold text-[#262626]">
                                     Alasan Pemblokiran
@@ -641,10 +655,24 @@ export default function IPBlocklistIndex({
 
                                 <CustomSelect
                                     options={availableReasons}
-                                    value={data.reason}
-                                    onChange={(selectedReason) => setData('reason', selectedReason)}
+                                    value={isCustomReason ? 'Lainnya...' : data.reason}
+                                    onChange={handleSelectReason}
                                     placeholder="Pilih alasan pemblokiran"
                                 />
+
+                                {/* Input Text tambahan yang muncul otomatis jika memilih Lainnya */}
+                                {isCustomReason && (
+                                    <div className="mt-2">
+                                        <input
+                                            type="text"
+                                            value={data.reason}
+                                            onChange={(e) => setData('reason', e.target.value)}
+                                            placeholder="Ketik alasan pemblokiran secara manual..."
+                                            className="w-full rounded-lg border border-[#E5E7EB] px-3.5 py-2.5 text-xs text-[#262626] focus:border-[#8B0F14] focus:ring-[#8B0F14]"
+                                            autoFocus
+                                        />
+                                    </div>
+                                )}
 
                                 {errors.reason && (
                                     <p className="mt-1 text-xs text-red-600">

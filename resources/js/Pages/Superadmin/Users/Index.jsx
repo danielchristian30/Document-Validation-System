@@ -219,7 +219,7 @@ export default function UsersIndex({
 
     return (
         <div onClick={closeDropdown} className="min-h-full w-full min-w-0 space-y-5 sm:space-y-6">
-            <Head title="Manajemen Pengguna - SIVALDEN" />
+            <Head title="Manajemen Pengguna" />
 
             {/* TOAST ALERT */}
             {mounted && toast && createPortal(
@@ -319,7 +319,7 @@ export default function UsersIndex({
                         Manajemen Pengguna
                     </h1>
                     <p className="mt-1 max-w-3xl text-sm leading-6 text-[#7F8C8D]">
-                        Kelola akun Admin dan Pegawai operasional berdasarkan peran dan bidang, pantau hak akses, serta nonaktifkan akun terindikasi retas.
+                        Kelola akun Admin dan Pegawai operasional berdasarkan peran dan bidang, pantau hak akses, serta nonaktifkan akun terindikasi diretas.
                     </p>
                 </div>
             </div>
