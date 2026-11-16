@@ -94,12 +94,39 @@ class User extends Authenticatable
             });
     }
 
+
+    /**
+     * Memeriksa apakah akun superadmin terdaftar
+     * dalam whitelist konfigurasi aplikasi.
+     */
+    public function isAuthorizedSuperadmin(): bool
+    {
+        if ($this->role !== 'superadmin') {
+            return false;
+        }
+
+        $whitelist = config('access.superadmin_emails', []);
+
+        if (! is_array($whitelist)) {
+            return false;
+        }
+
+        $authorizedEmails = array_map(
+            fn ($email) => strtolower(trim((string) $email)),
+            $whitelist
+        );
+
+        return in_array(
+            strtolower(trim((string) $this->email)),
+            $authorizedEmails,
+            true
+        );
+    }
+
+
     /**
      * Menambahkan metadata HTTP Request ke dalam Activity Log.
      */
-    /**
- * Menambahkan metadata HTTP Request ke dalam Activity Log.
- */
     public function tapActivity(Activity $activity, string $eventName): void
     {
         // Mengambil pengguna yang melakukan tindakan.
