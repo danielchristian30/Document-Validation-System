@@ -590,7 +590,7 @@ export default function SystemLogsIndex({
                     <div className="flex min-w-0 flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-6">
                         <div className="min-w-0">
                             <h2 className="font-montserrat text-base font-bold text-[#262626]">
-                                Riwayat Activity Log
+                                Riwayat Aktivitas pada System
                             </h2>
 
                             <p className="mt-0.5 text-xs text-[#7F8C8D]">
