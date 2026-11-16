@@ -6,7 +6,6 @@ import { PageHeader } from '@/Components/AdminUI';
 const docs = [
     {
         id: 1,
-        code: 'DOC-2026-0218',
         name: 'Laporan Statistik Kependudukan Triwulan III',
         owner: 'Ni Made Puspita',
         date: '5 Nov 2026 · 09.42',
@@ -14,7 +13,6 @@ const docs = [
     },
     {
         id: 2,
-        code: 'DOC-2026-0217',
         name: 'Data Perkembangan Ekonomi Daerah',
         owner: 'I Putu Aditya',
         date: '5 Nov 2026 · 08.50',
@@ -22,7 +20,6 @@ const docs = [
     },
     {
         id: 3,
-        code: 'DOC-2026-0216',
         name: 'Laporan Indikator Pembangunan',
         owner: 'Ni Luh Sari',
         date: '4 Nov 2026 · 15.16',

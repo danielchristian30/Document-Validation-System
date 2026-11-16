@@ -11,7 +11,7 @@ function Brand({ compact = false }) {
             </div>
             <div className="min-w-0">
                 <h2 className="truncate font-montserrat text-lg font-extrabold tracking-tight">SIVALDEN</h2>
-                {!compact && <p className="text-[10px] text-white/70">Pemkot Denpasar</p>}
+                {!compact && <p className="text-[10px] text-white/70">Pemerintah Kota Denpasar</p>}
             </div>
         </div>
     );

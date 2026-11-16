@@ -2,11 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Head, router, usePage } from '@inertiajs/react';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
+import { PageHeader } from '@/Components/SuperadminUI';
 import CreateEditModal from './CreateEdit';
 
 function StatIcon({ type }) {
     const common = {
-        className: 'h-5 w-5',
+        className: 'h-5 w-5 sm:h-6 sm:w-6',
         fill: 'none',
         viewBox: '0 0 24 24',
         stroke: 'currentColor',
@@ -42,29 +43,66 @@ function StatIcon({ type }) {
     );
 }
 
-export default function UsersIndex({ 
+function StatCard({ label, value, detail, icon, tone = 'maroon' }) {
+    const tones = {
+        maroon: {
+            value: 'text-[#262626]',
+            iconBg: 'bg-[#FCEBEC]',
+            iconText: 'text-[#8B0F14]',
+        },
+        amber: {
+            value: 'text-[#A66A00]',
+            iconBg: 'bg-[#FFF4D6]',
+            iconText: 'text-[#A66A00]',
+        },
+        neutral: {
+            value: 'text-[#262626]',
+            iconBg: 'bg-[#F3F4F6]',
+            iconText: 'text-[#525252]',
+        },
+    };
+
+    const toneStyle = tones[tone] || tones.maroon;
+
+    return (
+        <div className="group relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-6">
+            <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">{label}</p>
+                    <h3 className={`mt-2 font-montserrat text-2xl font-extrabold sm:text-3xl ${toneStyle.value}`}>
+                        {value}
+                    </h3>
+                </div>
+                <div className={`shrink-0 rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 sm:p-3 ${toneStyle.iconBg} ${toneStyle.iconText}`}>
+                    <StatIcon type={icon} />
+                </div>
+            </div>
+            <p className="mt-3 border-t border-[#E5E7EB] pt-3 text-[11px] text-[#7F8C8D] sm:mt-4 sm:text-xs">
+                {detail}
+            </p>
+        </div>
+    );
+}
+
+export default function UsersIndex({
     users = [],
     rolesList = [],
     bidangList = [],
 }) {
-    // State Tab, Search, & Dropdown Menu
     const [activeTab, setActiveTab] = useState('active');
     const [searchQuery, setSearchQuery] = useState('');
     const [activeDropdown, setActiveDropdown] = useState(null);
     const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0 });
 
-    // State Paginasi
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
 
-    // State Modal & Mount Check
     const [selectedUser, setSelectedUser] = useState(null);
     const [showDetailModal, setShowDetailModal] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [showFormModal, setShowFormModal] = useState(false);
     const [mounted, setMounted] = useState(false);
 
-    // Flash message dari Laravel yang dibagikan melalui HandleInertiaRequests.
     const { flash, auth } = usePage().props;
     const [toast, setToast] = useState(null);
 
@@ -72,7 +110,6 @@ export default function UsersIndex({
         setMounted(true);
     }, []);
 
-    // Buat toast ketika ada flash error atau success baru dari backend.
     useEffect(() => {
         const message = flash?.error || flash?.success;
 
@@ -85,7 +122,6 @@ export default function UsersIndex({
         });
     }, [flash?.error, flash?.success]);
 
-    // Tutup otomatis setelah 4,5 detik.
     useEffect(() => {
         if (!toast || toast.type === 'loading') return;
 
@@ -100,7 +136,6 @@ export default function UsersIndex({
     const activeUsers = safeUsers.filter((u) => u.is_active === 1 || u.is_active === true);
     const inactiveUsers = safeUsers.filter((u) => u.is_active === 0 || u.is_active === false);
 
-    // Hitung statistik untuk cards
     const totalUsersCount = safeUsers.length;
     const adminCount = safeUsers.filter((u) => u.role?.toLowerCase() === 'admin').length;
     const employeeCount = safeUsers.filter((u) => u.role?.toLowerCase() === 'employee').length;
@@ -218,8 +253,8 @@ export default function UsersIndex({
     const paginatedUsers = filteredUsers.slice(startIndex, startIndex + itemsPerPage);
 
     return (
-        <div onClick={closeDropdown} className="min-h-full w-full min-w-0 space-y-5 sm:space-y-6">
-            <Head title="Manajemen Pengguna" />
+        <div onClick={closeDropdown} className="min-h-full w-full min-w-0">
+            <Head title="Manajemen Pengguna - SIVALDEN" />
 
             {/* TOAST ALERT */}
             {mounted && toast && createPortal(
@@ -313,55 +348,47 @@ export default function UsersIndex({
             )}
 
             {/* HEADER PAGE */}
-            <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h1 className="mt-2 font-montserrat text-2xl font-extrabold text-[#262626] sm:text-3xl">
-                        Manajemen Pengguna
-                    </h1>
-                    <p className="mt-1 max-w-3xl text-sm leading-6 text-[#7F8C8D]">
-                        Kelola akun Admin dan Pegawai operasional berdasarkan peran dan bidang, pantau hak akses, serta nonaktifkan akun terindikasi diretas.
-                    </p>
-                </div>
-            </div>
+            <PageHeader
+                title="Manajemen Pengguna"
+                description="Kelola akun Admin dan Pegawai operasional berdasarkan peran dan bidang, pantau hak akses, serta nonaktifkan akun terindikasi diretas."
+            />
 
             {/* STATISTIC CARDS */}
-            <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-                <div className="group relative overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-5 last:odd:col-span-2 lg:last:odd:col-span-1">
-                    <div className="flex items-start justify-between">
-                        <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">Total Pengguna</p>
-                        <span className="rounded-xl bg-[#FCEBEC] p-2.5 text-[#8B0F14] transition-transform duration-200 group-hover:scale-110"><StatIcon type="users" /></span>
-                    </div>
-                    <p className="mt-2 font-montserrat text-2xl font-extrabold text-[#262626] sm:mt-3 sm:text-3xl">{totalUsersCount}</p>
-                    <p className="mt-1 text-xs text-[#7F8C8D]">Seluruh akun terdaftar</p>
+            <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                <StatCard
+                    label="Total Pengguna"
+                    value={totalUsersCount.toLocaleString('id-ID')}
+                    detail="Seluruh akun terdaftar"
+                    icon="users"
+                    tone="maroon"
+                />
+                <StatCard
+                    label="User Admin"
+                    value={adminCount.toLocaleString('id-ID')}
+                    detail="Hak akses pengelola bidang"
+                    icon="admin"
+                    tone="neutral"
+                />
+                <div className="col-span-2 lg:col-span-1">
+                    <StatCard
+                        label="User Pegawai"
+                        value={employeeCount.toLocaleString('id-ID')}
+                        detail="Pengguna operasional bidang"
+                        icon="employee"
+                        tone="neutral"
+                    />
                 </div>
-
-                <div className="group relative overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-5 last:odd:col-span-2 lg:last:odd:col-span-1">
-                    <div className="flex items-start justify-between">
-                        <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">User Admin</p>
-                        <span className="rounded-xl bg-[#FFF4E5] p-2.5 text-[#B7791F] transition-transform duration-200 group-hover:scale-110"><StatIcon type="admin" /></span>
-                    </div>
-                    <p className="mt-2 font-montserrat text-2xl font-extrabold text-[#262626] sm:mt-3 sm:text-3xl">{adminCount}</p>
-                    <p className="mt-1 text-xs text-[#7F8C8D]">Hak akses admin</p>
-                </div>
-
-                <div className="group relative overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-5 last:odd:col-span-2 lg:last:odd:col-span-1">
-                    <div className="flex items-start justify-between">
-                        <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">User Pegawai</p>
-                        <span className="rounded-xl bg-[#F3F4F6] p-2.5 text-[#626262] transition-transform duration-200 group-hover:scale-110"><StatIcon type="employee" /></span>
-                    </div>
-                    <p className="mt-2 font-montserrat text-2xl font-extrabold text-[#262626] sm:mt-3 sm:text-3xl">{employeeCount}</p>
-                    <p className="mt-1 text-xs text-[#7F8C8D]">Pengguna operasional bidang</p>
-                </div>
-            </div>
+            </section>
 
             {/* CARD MANAJEMEN TABEL */}
-            <div className="rounded-xl border border-[#E5E7EB] bg-white shadow-sm">
+            <section className="mt-8 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-shadow duration-200 hover:shadow-md">
                 {/* TAB SWITCHER & SEARCH BAR */}
                 <div className="flex min-w-0 flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-6">
                     <div className="grid min-w-0 grid-cols-2 gap-2 min-[480px]:flex">
                         <button
+                            type="button"
                             onClick={() => setActiveTab('active')}
-                            className={`flex w-full items-center justify-center gap-2 rounded-[8px] px-3 py-2 text-xs font-bold transition min-[480px]:w-auto min-[480px]:px-4 ${
+                            className={`flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition min-[480px]:w-auto min-[480px]:px-4 ${
                                 activeTab === 'active'
                                     ? 'bg-[#1E8E3E] text-white shadow-sm'
                                     : 'bg-[#F5F5F5] text-[#7F8C8D] hover:bg-[#E5E7EB] hover:text-[#262626]'
@@ -380,8 +407,9 @@ export default function UsersIndex({
                         </button>
 
                         <button
+                            type="button"
                             onClick={() => setActiveTab('inactive')}
-                            className={`flex w-full items-center justify-center gap-2 rounded-[8px] px-3 py-2 text-xs font-bold transition min-[480px]:w-auto min-[480px]:px-4 ${
+                            className={`flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-bold transition min-[480px]:w-auto min-[480px]:px-4 ${
                                 activeTab === 'inactive'
                                     ? 'bg-[#D92020] text-white shadow-sm'
                                     : 'bg-[#F5F5F5] text-[#7F8C8D] hover:bg-[#E5E7EB] hover:text-[#262626]'
@@ -400,48 +428,52 @@ export default function UsersIndex({
                         </button>
                     </div>
 
-                    <div className="relative w-full min-w-0 lg:flex-1 lg:max-w-md">
-                        <input
-                            type="text"
-                            placeholder="Cari nama, email, role, atau bidang..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full rounded-[8px] border border-[#E5E7EB] bg-[#F5F5F5] py-2 pl-9 pr-3 text-xs text-[#262626] focus:border-[#8B0F14] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
-                        />
-                        <svg
-                            className="absolute left-3 top-2.5 h-4 w-4 text-[#7F8C8D]"
-                            fill="none"
-                            viewBox="0 0 24 24"
-                            stroke="currentColor"
-                        >
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                        </svg>
-                    </div>
+                    <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
+                        <div className="relative w-full min-w-0 sm:w-64 lg:w-72">
+                            <input
+                                type="text"
+                                placeholder="Cari nama, email, role, atau bidang..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="w-full rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] py-2 pl-9 pr-3 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
+                            />
+                            <svg
+                                className="absolute left-3 top-2.5 h-4 w-4 text-[#7F8C8D]"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                            >
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
 
-                    <button
-                        type="button"
-                        onClick={handleCreateUser}
-                        className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-[8px] bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 lg:w-auto"
-                    >
-                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                        </svg>
-                        Tambah User Baru
-                    </button>
+                        <button
+                            type="button"
+                            onClick={handleCreateUser}
+                            className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 sm:w-auto"
+                        >
+                            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                            </svg>
+                            Tambah User Baru
+                        </button>
+                    </div>
                 </div>
 
                 {/* MOBILE USER CARDS */}
                 <div className="divide-y divide-[#E5E7EB] md:hidden">
                     {paginatedUsers.length > 0 ? (
                         paginatedUsers.map((u) => (
-                            <article key={u.id} className="space-y-3 p-4">
+                            <article key={u.id} className="group space-y-3 p-4 transition-colors duration-200 hover:bg-[#FCEBEC]/20">
                                 <div className="flex min-w-0 items-start justify-between gap-3">
                                     <div className="flex min-w-0 items-center gap-3">
-                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#8B0F14] font-montserrat font-bold text-white">
-                                            {u.name ? u.name.charAt(0) : 'U'}
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#8B0F14] font-montserrat text-sm font-bold text-white">
+                                            {u.name ? u.name.charAt(0).toUpperCase() : 'U'}
                                         </div>
                                         <div className="min-w-0">
-                                            <p className="break-words font-montserrat text-sm font-bold text-[#262626]">{u.name}</p>
+                                            <p className="break-words font-montserrat text-sm font-bold text-[#262626] transition-colors group-hover:text-[#8B0F14]">
+                                                {u.name}
+                                            </p>
                                             <p className="mt-0.5 break-all text-[11px] text-[#7F8C8D]">{u.email}</p>
                                         </div>
                                     </div>
@@ -458,21 +490,25 @@ export default function UsersIndex({
                                 </div>
 
                                 <div className="flex flex-wrap gap-2">
-                                    <span className="inline-flex max-w-full break-words rounded-md bg-[#8B0F14]/10 px-2.5 py-1 text-[10px] font-semibold uppercase text-[#8B0F14]">{u.role}</span>
-                                    <span className="inline-flex max-w-full break-words rounded-md bg-[#F5F5F5] px-2.5 py-1 text-[10px] font-medium uppercase text-[#262626]">{u.bidang || '-'}</span>
+                                    <span className="inline-flex max-w-full break-words rounded-md bg-[#FCEBEC] px-2.5 py-1 text-[10px] font-semibold uppercase text-[#8B0F14]">
+                                        {u.role}
+                                    </span>
+                                    <span className="inline-flex max-w-full break-words rounded-md bg-[#F5F5F5] px-2.5 py-1 text-[10px] font-medium uppercase text-[#262626]">
+                                        {u.bidang || '-'}
+                                    </span>
                                 </div>
 
                                 <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[#F9FAFB] p-3 text-xs">
                                     <div className="min-w-0">
                                         <dt className="text-[10px] text-[#7F8C8D]">Status</dt>
-                                        <dd className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold ${u.is_active ? 'bg-[#1E8E3E]/10 text-[#1E8E3E]' : 'bg-[#D92020]/10 text-[#D92020]'}`}>
+                                        <dd className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${u.is_active ? 'bg-[#E6F4EA] text-[#1E8E3E]' : 'bg-[#FCEBEC] text-[#D92020]'}`}>
                                             <span className={`h-1.5 w-1.5 rounded-full ${u.is_active ? 'bg-[#1E8E3E]' : 'bg-[#D92020]'}`} />
                                             {u.is_active ? 'Aktif' : 'Nonaktif'}
                                         </dd>
                                     </div>
                                     <div className="min-w-0">
                                         <dt className="text-[10px] text-[#7F8C8D]">{activeTab === 'active' ? 'Waktu Dibuat' : 'Waktu Dinonaktifkan'}</dt>
-                                        <dd className="mt-1 break-words text-[11px] leading-4 text-[#525252]">
+                                        <dd className="mt-1 break-words font-mono text-[10px] leading-4 text-[#525252]">
                                             {activeTab === 'active'
                                                 ? (u.created_at ? new Date(u.created_at).toLocaleString('id-ID') : '-')
                                                 : (u.deactivated_at ? new Date(u.deactivated_at).toLocaleString('id-ID') : '-')}
@@ -491,8 +527,8 @@ export default function UsersIndex({
 
                 {/* DESKTOP/TABLET TABLE */}
                 <div className="hidden overflow-x-auto md:block">
-                    <table className="w-full min-w-[760px] text-left text-xs font-dmsans">
-                        <thead className="bg-[#F5F5F5] font-montserrat text-[11px] font-bold uppercase tracking-wider text-[#7F8C8D]">
+                    <table className="w-full min-w-[760px] text-left text-xs">
+                        <thead className="bg-[#F9FAFB] font-montserrat text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
                             <tr>
                                 <th className="px-6 py-3.5">Nama</th>
                                 <th className="px-6 py-3.5">Role</th>
@@ -514,37 +550,37 @@ export default function UsersIndex({
                         <tbody className="divide-y divide-[#E5E7EB] bg-white">
                             {paginatedUsers.length > 0 ? (
                                 paginatedUsers.map((u) => (
-                                    <tr key={u.id} className="transition hover:bg-[#FCEBEC]/20">
+                                    <tr key={u.id} className="transition-colors duration-150 hover:bg-[#FCEBEC]/30">
                                         <td className="px-6 py-4">
                                             <div className="flex items-center gap-3">
-                                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#8B0F14] font-montserrat font-bold text-white">
-                                                    {u.name ? u.name.charAt(0) : 'U'}
+                                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#8B0F14] font-montserrat text-xs font-bold text-white">
+                                                    {u.name ? u.name.charAt(0).toUpperCase() : 'U'}
                                                 </div>
-                                                <div>
+                                                <div className="min-w-0">
                                                     <p className="font-montserrat font-bold text-[#262626]">
                                                         {u.name}
                                                     </p>
-                                                    <p className="text-[11px] text-[#7F8C8D]">{u.email}</p>
+                                                    <p className="mt-0.5 text-[11px] text-[#7F8C8D]">{u.email}</p>
                                                 </div>
                                             </div>
                                         </td>
-                                        <td className="px-6 py-4 font-semibold text-[#262626]">
-                                            <span className="inline-flex items-center rounded-md bg-[#8B0F14]/10 px-2.5 py-1 text-xs font-semibold text-[#8B0F14] uppercase">
+                                        <td className="px-6 py-4">
+                                            <span className="inline-flex items-center rounded-md bg-[#FCEBEC] px-2.5 py-1 text-[10px] font-semibold uppercase text-[#8B0F14]">
                                                 {u.role}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 font-semibold text-[#262626]">
-                                            <span className="inline-flex items-center rounded-md bg-[#F5F5F5] px-2.5 py-1 text-xs text-[#262626] uppercase">
+                                        <td className="px-6 py-4">
+                                            <span className="inline-flex items-center rounded-md bg-[#F5F5F5] px-2.5 py-1 text-[10px] font-medium uppercase text-[#262626]">
                                                 {u.bidang || '-'}
                                             </span>
                                         </td>
                                         {activeTab === 'active' ? (
                                             <>
-                                                <td className="px-6 py-4 font-mono text-[#7F8C8D]">
-                                                    {new Date(u.created_at).toLocaleString('id-ID')}
+                                                <td className="whitespace-nowrap px-6 py-4 font-mono text-[11px] text-[#7F8C8D]">
+                                                    {u.created_at ? new Date(u.created_at).toLocaleString('id-ID') : '-'}
                                                 </td>
                                                 <td className="px-6 py-4">
-                                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#1E8E3E]/10 px-2.5 py-1 text-[11px] font-semibold text-[#1E8E3E]">
+                                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F4EA] px-2.5 py-1 text-[10px] font-semibold text-[#1E8E3E]">
                                                         <span className="h-1.5 w-1.5 rounded-full bg-[#1E8E3E]" />
                                                         Aktif
                                                     </span>
@@ -553,32 +589,37 @@ export default function UsersIndex({
                                         ) : (
                                             <>
                                                 <td className="px-6 py-4">
-                                                    <span className="inline-flex items-center gap-1 rounded-full bg-[#D92020]/10 px-2.5 py-1 text-[11px] font-semibold text-[#D92020]">
+                                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FCEBEC] px-2.5 py-1 text-[10px] font-semibold text-[#D92020]">
                                                         <span className="h-1.5 w-1.5 rounded-full bg-[#D92020]" />
                                                         Nonaktif
                                                     </span>
                                                 </td>
-                                                <td className="px-6 py-4 font-mono text-[#7F8C8D]">
+                                                <td className="whitespace-nowrap px-6 py-4 font-mono text-[11px] text-[#7F8C8D]">
                                                     {u.deactivated_at ? new Date(u.deactivated_at).toLocaleString('id-ID') : '-'}
                                                 </td>
                                             </>
                                         )}
                                         <td className="px-6 py-4 text-right">
-                                            <button
-                                                onClick={(e) => toggleDropdown(u.id, e)}
-                                                className="rounded-lg p-1.5 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626]"
-                                            >
-                                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
-                                                </svg>
-                                            </button>
+                                            <div className="flex justify-end">
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Aksi untuk ${u.name}`}
+                                                    onClick={(e) => toggleDropdown(u.id, e)}
+                                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626]"
+                                                >
+                                                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 5v.01M12 12v.01M12 19v.01M12 6a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2zm0 7a1 1 0 110-2 1 1 0 010 2z" />
+                                                    </svg>
+                                                </button>
+                                            </div>
                                         </td>
                                     </tr>
                                 ))
                             ) : (
                                 <tr>
-                                    <td colSpan={6} className="py-12 text-center text-[#7F8C8D]">
-                                        Tidak ada data pengguna ditemukan.
+                                    <td colSpan={6} className="py-12 text-center">
+                                        <p className="text-sm font-semibold text-[#262626]">Tidak ada data pengguna ditemukan.</p>
+                                        <p className="mt-1 text-xs text-[#7F8C8D]">Coba ubah kata kunci atau tab yang dipilih.</p>
                                     </td>
                                 </tr>
                             )}
@@ -587,7 +628,7 @@ export default function UsersIndex({
                 </div>
 
                 {/* PAGINASI */}
-                <div className="flex flex-col gap-4 border-t border-[#E5E7EB] px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-4 border-t border-[#E5E7EB] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                     <p className="text-xs text-[#7F8C8D]">
                         Menampilkan{' '}
                         <span className="font-semibold text-[#262626]">
@@ -604,6 +645,7 @@ export default function UsersIndex({
                         <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
                             <span className="px-1 text-xs text-[#7F8C8D] sm:hidden">Halaman {currentPage} / {totalPages}</span>
                             <button
+                                type="button"
                                 onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
                                 disabled={currentPage === 1}
                                 className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:opacity-40"
@@ -614,6 +656,7 @@ export default function UsersIndex({
                             {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
                                 <button
                                     key={page}
+                                    type="button"
                                     onClick={() => setCurrentPage(page)}
                                     className={`hidden h-8 min-w-[32px] rounded-lg text-xs font-semibold transition sm:inline-flex sm:items-center sm:justify-center ${
                                         currentPage === page
@@ -626,6 +669,7 @@ export default function UsersIndex({
                             ))}
 
                             <button
+                                type="button"
                                 onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
                                 disabled={currentPage === totalPages}
                                 className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:opacity-40"
@@ -635,13 +679,14 @@ export default function UsersIndex({
                         </div>
                     )}
                 </div>
-            </div>
+            </section>
 
             {/* DROPDOWN MENU ACTION */}
             {activeDropdown && (
                 <div
                     style={{ top: `${dropdownPos.top}px`, left: `${dropdownPos.left}px` }}
-                    className="fixed z-50 w-48 rounded-[8px] border border-[#E5E7EB] bg-white py-1 shadow-xl text-left"
+                    onClick={(e) => e.stopPropagation()}
+                    className="fixed z-50 w-48 rounded-lg border border-[#E5E7EB] bg-white py-1 text-left shadow-xl"
                 >
                     {(() => {
                         const u = currentList.find((item) => item.id === activeDropdown);
@@ -649,8 +694,9 @@ export default function UsersIndex({
                         return (
                             <>
                                 <button
+                                    type="button"
                                     onClick={() => handleViewProfile(u)}
-                                    className="flex w-full items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] hover:text-[#8B0F14]"
+                                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] hover:text-[#8B0F14]"
                                 >
                                     <svg className="h-4 w-4 text-[#7F8C8D]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -660,8 +706,9 @@ export default function UsersIndex({
                                 </button>
 
                                 <button
+                                    type="button"
                                     onClick={() => handleEditUser(u)}
-                                    className="flex w-full items-center gap-2.5 px-4 py-2 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] hover:text-[#8B0F14]"
+                                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] hover:text-[#8B0F14]"
                                 >
                                     <svg className="h-4 w-4 text-[#7F8C8D]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -673,8 +720,9 @@ export default function UsersIndex({
 
                                 {u.is_active ? (
                                     <button
+                                        type="button"
                                         onClick={() => handleDeleteClick(u)}
-                                        className="flex w-full items-center gap-2.5 px-4 py-2 text-xs font-semibold text-[#D92020] transition hover:bg-[#D92020]/10"
+                                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#D92020] transition hover:bg-[#FCEBEC]"
                                     >
                                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
@@ -683,8 +731,9 @@ export default function UsersIndex({
                                     </button>
                                 ) : (
                                     <button
+                                        type="button"
                                         onClick={() => handleDeleteClick(u)}
-                                        className="flex w-full items-center gap-2.5 px-4 py-2 text-xs font-semibold text-[#1E8E3E] transition hover:bg-[#1E8E3E]/10"
+                                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#1E8E3E] transition hover:bg-[#E6F4EA]"
                                     >
                                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -709,71 +758,85 @@ export default function UsersIndex({
 
             {/* MODAL DETAIL PROFIL */}
             {mounted && showDetailModal && selectedUser && createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4">
+                <div
+                    className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4"
+                    onMouseDown={(e) => {
+                        if (e.target === e.currentTarget) setShowDetailModal(false);
+                    }}
+                >
                     <div
-                        className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-7"
+                        className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-6"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <button
-                            onClick={() => setShowDetailModal(false)}
-                            className="absolute right-5 top-5 rounded-lg p-1 text-[#7F8C8D] hover:bg-[#F5F5F5] hover:text-[#262626]"
-                        >
-                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
+                        <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-4">
+                            <div className="flex items-center gap-3.5">
+                                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#8B0F14] font-montserrat text-base font-bold text-white shadow-sm">
+                                    {selectedUser.name.charAt(0).toUpperCase()}
+                                </div>
+                                <div className="min-w-0">
+                                    <h3 className="break-words font-montserrat text-base font-bold text-[#262626]">
+                                        {selectedUser.name}
+                                    </h3>
+                                    <p className="break-all text-xs text-[#7F8C8D]">{selectedUser.email}</p>
+                                </div>
+                            </div>
 
-                        <div className="flex items-center gap-4">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#8B0F14] font-montserrat text-lg font-bold text-white shadow-sm">
-                                {selectedUser.name.charAt(0)}
-                            </div>
-                            <div>
-                                <h3 className="font-montserrat text-lg font-bold text-[#262626]">
-                                    {selectedUser.name}
-                                </h3>
-                                <p className="text-xs text-[#7F8C8D]">{selectedUser.email}</p>
-                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowDetailModal(false)}
+                                aria-label="Tutup detail"
+                                className="rounded-lg p-1.5 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626]"
+                            >
+                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
                         </div>
 
-                        <div className="mt-6 space-y-3 rounded-xl bg-[#F8F9FA] p-4 text-xs border border-[#E5E7EB]/60">
+                        <div className="mt-5 space-y-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-xs">
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-                                <span className="text-[#7F8C8D]">Nama Lengkap:</span>
+                                <span className="text-[#7F8C8D]">Nama Lengkap</span>
                                 <span className="font-semibold text-[#262626]">{selectedUser.name}</span>
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-                                <span className="text-[#7F8C8D]">Email:</span>
+                                <span className="text-[#7F8C8D]">Email</span>
                                 <span className="break-all font-medium text-[#262626] sm:text-right">{selectedUser.email}</span>
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-                                <span className="text-[#7F8C8D]">Role (Peran):</span>
-                                <span className="font-bold text-[#8B0F14] uppercase">{selectedUser.role}</span>
+                                <span className="text-[#7F8C8D]">Role (Peran)</span>
+                                <span className="font-bold uppercase text-[#8B0F14]">{selectedUser.role}</span>
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-                                <span className="text-[#7F8C8D]">Bidang:</span>
-                                <span className="font-semibold text-[#262626] uppercase">{selectedUser.bidang || '-'}</span>
+                                <span className="text-[#7F8C8D]">Bidang</span>
+                                <span className="font-semibold uppercase text-[#262626]">{selectedUser.bidang || '-'}</span>
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-                                <span className="text-[#7F8C8D]">Status Akun:</span>
+                                <span className="text-[#7F8C8D]">Status Akun</span>
                                 <span className={`font-bold ${selectedUser.is_active ? 'text-[#1E8E3E]' : 'text-[#D92020]'}`}>
                                     {selectedUser.is_active ? 'Aktif' : 'Nonaktif'}
                                 </span>
                             </div>
                             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                                <span className="text-[#7F8C8D]">Waktu Dibuat:</span>
-                                <span className="font-mono text-[#262626]">{new Date(selectedUser.created_at).toLocaleString('id-ID')}</span>
+                                <span className="text-[#7F8C8D]">Waktu Dibuat</span>
+                                <span className="font-mono text-[#262626]">
+                                    {selectedUser.created_at ? new Date(selectedUser.created_at).toLocaleString('id-ID') : '-'}
+                                </span>
                             </div>
                             {!selectedUser.is_active && selectedUser.deactivated_at && (
                                 <div className="flex flex-col gap-1 border-t border-[#E5E7EB] pt-2.5 sm:flex-row sm:items-center sm:justify-between">
-                                    <span className="text-[#7F8C8D]">Dinonaktifkan Pada:</span>
-                                    <span className="font-mono font-semibold text-[#D92020]">{new Date(selectedUser.deactivated_at).toLocaleString('id-ID')}</span>
+                                    <span className="text-[#7F8C8D]">Dinonaktifkan Pada</span>
+                                    <span className="font-mono font-semibold text-[#D92020]">
+                                        {new Date(selectedUser.deactivated_at).toLocaleString('id-ID')}
+                                    </span>
                                 </div>
                             )}
                         </div>
 
-                        <div className="mt-6 flex justify-end">
+                        <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">
                             <button
+                                type="button"
                                 onClick={() => setShowDetailModal(false)}
-                                className="rounded-[8px] border border-[#E5E7EB] bg-white px-5 py-2 text-xs font-semibold text-[#262626] shadow-sm hover:bg-[#F5F5F5] transition"
+                                className="w-full rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#6B0A0F] sm:w-auto"
                             >
                                 Tutup
                             </button>
@@ -785,22 +848,27 @@ export default function UsersIndex({
 
             {/* MODAL KONFIRMASI */}
             {mounted && showDeleteModal && selectedUser && createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4">
+                <div
+                    className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4"
+                    onMouseDown={(e) => {
+                        if (e.target === e.currentTarget) setShowDeleteModal(false);
+                    }}
+                >
                     <div
-                        className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-7"
+                        className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-6"
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <div className="flex items-start gap-4">
-                            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${selectedUser.is_active ? 'bg-[#D92020]/10 text-[#D92020]' : 'bg-[#1E8E3E]/10 text-[#1E8E3E]'}`}>
-                                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <div className="flex items-start gap-3.5">
+                            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${selectedUser.is_active ? 'bg-[#FCEBEC] text-[#D92020]' : 'bg-[#E6F4EA] text-[#1E8E3E]'}`}>
+                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                                 </svg>
                             </div>
                             <div>
-                                <h3 className="font-montserrat text-lg font-bold text-[#262626]">
+                                <h3 className="font-montserrat text-base font-bold text-[#262626]">
                                     {selectedUser.is_active ? 'Nonaktifkan Akun Pengguna?' : 'Aktifkan Kembali Akun?'}
                                 </h3>
-                                <p className="mt-1 text-xs text-[#7F8C8D]">
+                                <p className="mt-1.5 text-xs leading-5 text-[#7F8C8D]">
                                     {selectedUser.is_active
                                         ? `Akun ${selectedUser.name} akan dinonaktifkan. Pengguna tidak akan dapat mengakses sistem SIVALDEN.`
                                         : `Akun ${selectedUser.name} akan diaktifkan kembali dan dapat mengakses sistem.`}
@@ -808,16 +876,18 @@ export default function UsersIndex({
                             </div>
                         </div>
 
-                        <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:justify-end sm:gap-3">
+                        <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:justify-end sm:gap-2.5">
                             <button
+                                type="button"
                                 onClick={() => setShowDeleteModal(false)}
-                                className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#262626] transition hover:bg-[#F5F5F5] sm:w-auto"
+                                className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] sm:w-auto"
                             >
                                 Batal
                             </button>
                             <button
+                                type="button"
                                 onClick={handleConfirmDeactivate}
-                                className={`w-full rounded-[8px] px-4 py-2.5 text-xs font-semibold text-white transition sm:w-auto ${selectedUser.is_active ? 'bg-[#D92020] hover:bg-[#B51A1A]' : 'bg-[#1E8E3E] hover:bg-[#166E2E]'}`}
+                                className={`w-full rounded-lg px-4 py-2.5 text-xs font-semibold text-white transition sm:w-auto ${selectedUser.is_active ? 'bg-[#D92020] hover:bg-[#B51A1A]' : 'bg-[#1E8E3E] hover:bg-[#166E2E]'}`}
                             >
                                 {selectedUser.is_active ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'}
                             </button>
