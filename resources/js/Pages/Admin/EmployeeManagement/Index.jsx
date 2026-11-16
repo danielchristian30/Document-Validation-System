@@ -4,40 +4,61 @@ import AdminLayout from '@/Layouts/AdminLayout';
 import { Icon, PageHeader } from '@/Components/AdminUI';
 import CreateEditModal from './CreateEdit';
 
+const isEmployeeActive = (employee) =>
+    employee?.is_active === 1 || employee?.is_active === true;
+
+const normalizeEmployee = (employee, defaultBidang) => ({
+    ...employee,
+    username:
+        employee?.username ||
+        (employee?.email ? employee.email.split('@')[0] : '-'),
+    bidang: employee?.bidang || defaultBidang,
+    is_active:
+        employee?.is_active !== undefined
+            ? isEmployeeActive(employee)
+            : employee?.status === 'Aktif',
+});
+
 const createSeedEmployees = (bidang) => [
     {
         name: 'Ni Made Puspita',
-        email: 'made.puspita@denpasarkota.go.id',
-        status: 'Aktif',
+        username: 'made.puspita',
+        email: 'made.puspita@denpasarkota.com',
+        is_active: true,
         bidang,
     },
     {
         name: 'I Putu Aditya',
-        email: 'putu.aditya@denpasarkota.go.id',
-        status: 'Aktif',
+        username: 'putu.aditya',
+        email: 'putu.aditya@denpasarkota.com',
+        is_active: true,
         bidang,
     },
     {
         name: 'Ni Luh Sari',
-        email: 'luh.sari@denpasarkota.go.id',
-        status: 'Aktif',
+        username: 'luh.sari',
+        email: 'luh.sari@denpasarkota.com',
+        is_active: true,
         bidang,
     },
     {
         name: 'I Made Wira',
-        email: 'made.wira@denpasarkota.go.id',
-        status: 'Nonaktif',
+        username: 'made.wira',
+        email: 'made.wira@denpasarkota.com',
+        is_active: false,
         bidang,
     },
     {
         name: 'Komang Pradnya',
-        email: 'komang.pradnya@denpasarkota.go.id',
-        status: 'Aktif',
+        username: 'komang.pradnya',
+        email: 'komang.pradnya@denpasarkota.com',
+        is_active: true,
         bidang,
     },
 ];
 
-const getEmployeeKey = (employee) => employee?.uuid || employee?.email;
+const getEmployeeKey = (employee) =>
+    employee?.id || employee?.uuid || employee?.email;
 
 function ThreeDotsIcon() {
     return (
@@ -72,17 +93,23 @@ function EmployeeAvatar({ name, size = 'normal' }) {
     );
 }
 
-function EmployeeStatus({ status }) {
-    const isActive = status === 'Aktif';
+function EmployeeStatus({ isActive }) {
+    const active = isActive === 1 || isActive === true;
 
     return (
         <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                isActive ? 'bg-[#1E8E3E]/10 text-[#1E8E3E]' : 'bg-[#D92020]/10 text-[#D92020]'
+                active
+                    ? 'bg-[#1E8E3E]/10 text-[#1E8E3E]'
+                    : 'bg-[#D92020]/10 text-[#D92020]'
             }`}
         >
-            <span className={`h-1.5 w-1.5 rounded-full ${isActive ? 'bg-[#1E8E3E]' : 'bg-[#D92020]'}`} />
-            {status}
+            <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                    active ? 'bg-[#1E8E3E]' : 'bg-[#D92020]'
+                }`}
+            />
+            {active ? 'Aktif' : 'Nonaktif'}
         </span>
     );
 }
@@ -121,11 +148,23 @@ function ActionButton({ employee, onClick }) {
     );
 }
 
-export default function EmployeesIndex() {
+export default function EmployeesIndex({ employees: initialEmployees = null }) {
     const { auth } = usePage().props;
     const bidang = auth?.user?.bidang || auth?.user?.division || 'Bidang Statistik';
 
-    const [employees, setEmployees] = useState(() => createSeedEmployees(bidang));
+    const [employees, setEmployees] = useState(() => {
+        if (Array.isArray(initialEmployees)) {
+            return initialEmployees.map((emp) => normalizeEmployee(emp, bidang));
+        }
+        return createSeedEmployees(bidang);
+    });
+
+    useEffect(() => {
+        if (Array.isArray(initialEmployees)) {
+            setEmployees(initialEmployees.map((emp) => normalizeEmployee(emp, bidang)));
+        }
+    }, [initialEmployees, bidang]);
+
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTab, setActiveTab] = useState('active');
     const [currentPage, setCurrentPage] = useState(1);
@@ -139,8 +178,8 @@ export default function EmployeesIndex() {
     const [showStatusModal, setShowStatusModal] = useState(false);
     const [notice, setNotice] = useState('');
 
-    const activeEmployees = employees.filter((employee) => employee.status === 'Aktif');
-    const inactiveEmployees = employees.filter((employee) => employee.status === 'Nonaktif');
+    const activeEmployees = employees.filter((employee) => isEmployeeActive(employee));
+    const inactiveEmployees = employees.filter((employee) => !isEmployeeActive(employee));
     const currentEmployees = activeTab === 'active' ? activeEmployees : inactiveEmployees;
 
     const filteredEmployees = useMemo(() => {
@@ -149,7 +188,7 @@ export default function EmployeesIndex() {
         return currentEmployees.filter((employee) => {
             if (!keyword) return true;
 
-            return [employee.name, employee.email, employee.bidang]
+            return [employee.name, employee.username, employee.email, employee.bidang]
                 .filter(Boolean)
                 .some((value) => String(value).toLowerCase().includes(keyword));
         });
@@ -224,9 +263,12 @@ export default function EmployeesIndex() {
             setNotice('Data pegawai diperbarui pada tampilan demo.');
         } else {
             const newEmployee = {
-                uuid: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+                uuid:
+                    typeof crypto !== 'undefined' && crypto.randomUUID
+                        ? crypto.randomUUID()
+                        : `${Date.now()}-${Math.random()}`,
                 ...formData,
-                status: 'Aktif',
+                is_active: true,
                 bidang,
             };
 
@@ -243,16 +285,16 @@ export default function EmployeesIndex() {
         if (!selectedEmployee) return;
 
         const targetKey = getEmployeeKey(selectedEmployee);
-        const nextStatus = selectedEmployee.status === 'Aktif' ? 'Nonaktif' : 'Aktif';
+        const nextIsActive = !isEmployeeActive(selectedEmployee);
         setEmployees((previous) =>
             previous.map((employee) =>
                 getEmployeeKey(employee) === targetKey
-                    ? { ...employee, status: nextStatus }
+                    ? { ...employee, is_active: nextIsActive }
                     : employee
             )
         );
         setNotice(
-            nextStatus === 'Nonaktif'
+            !nextIsActive
                 ? 'Status pegawai berhasil diubah menjadi nonaktif pada tampilan demo.'
                 : 'Status pegawai berhasil diaktifkan kembali pada tampilan demo.'
         );
@@ -362,7 +404,7 @@ export default function EmployeesIndex() {
                                     type="text"
                                     value={searchQuery}
                                     onChange={(event) => setSearchQuery(event.target.value)}
-                                    placeholder="Cari nama, email ..."
+                                    placeholder="Cari nama, username, email..."
                                     className="w-full rounded-[8px] border border-[#E5E7EB] bg-[#F5F5F5] py-2 pl-9 pr-3 text-xs text-[#262626] outline-none transition focus:border-[#8B0F14] focus:bg-white focus:ring-1 focus:ring-[#8B0F14]"
                                 />
                                 <svg className="absolute left-3 top-2.5 h-4 w-4 text-[#7F8C8D]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -397,6 +439,9 @@ export default function EmployeesIndex() {
                                                     <p className="break-words font-montserrat text-sm font-bold text-[#262626]">
                                                         {employee.name}
                                                     </p>
+                                                    <p className="mt-0.5 font-mono text-[11px] text-[#525252]">
+                                                        @{employee.username}
+                                                    </p>
                                                     <p className="mt-0.5 break-all text-[11px] text-[#7F8C8D]">
                                                         {employee.email}
                                                     </p>
@@ -416,8 +461,16 @@ export default function EmployeesIndex() {
 
                                         <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[#F9FAFB] p-3 text-xs">
                                             <div className="min-w-0">
+                                                <dt className="text-[10px] text-[#7F8C8D]">Username</dt>
+                                                <dd className="mt-1 truncate font-mono text-[11px] font-semibold text-[#262626]">
+                                                    {employee.username}
+                                                </dd>
+                                            </div>
+                                            <div className="min-w-0">
                                                 <dt className="text-[10px] text-[#7F8C8D]">Status</dt>
-                                                <dd className="mt-1"><EmployeeStatus status={employee.status} /></dd>
+                                                <dd className="mt-1">
+                                                    <EmployeeStatus isActive={employee.is_active} />
+                                                </dd>
                                             </div>
                                         </dl>
                                     </article>
@@ -433,10 +486,12 @@ export default function EmployeesIndex() {
 
                     {/* DESKTOP / TABLET TABLE */}
                     <div className="hidden overflow-x-auto md:block">
-                        <table className="w-full min-w-[760px] text-left text-xs font-dmsans">
+                        <table className="w-full min-w-[820px] text-left text-xs font-dmsans">
                             <thead className="bg-[#F5F5F5] font-montserrat text-[11px] font-bold uppercase tracking-wider text-[#7F8C8D]">
                                 <tr>
                                     <th className="px-6 py-3.5">Nama Pegawai</th>
+                                    <th className="px-6 py-3.5">Username</th>
+                                    <th className="px-6 py-3.5">Email</th>
                                     <th className="px-6 py-3.5">Bidang</th>
                                     <th className="px-6 py-3.5">Status</th>
                                     <th className="px-6 py-3.5 text-right">Aksi</th>
@@ -451,18 +506,25 @@ export default function EmployeesIndex() {
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center gap-3">
                                                         <EmployeeAvatar name={employee.name} size="small" />
-                                                        <div className="min-w-0">
-                                                            <p className="font-montserrat font-bold text-[#262626]">{employee.name}</p>
-                                                            <p className="mt-0.5 text-[11px] text-[#7F8C8D]">{employee.email}</p>
-                                                        </div>
+                                                        <p className="font-montserrat font-bold text-[#262626]">
+                                                            {employee.name}
+                                                        </p>
                                                     </div>
+                                                </td>
+                                                <td className="px-6 py-4 font-mono text-xs font-medium text-[#262626]">
+                                                    {employee.username}
+                                                </td>
+                                                <td className="px-6 py-4 text-[#525252]">
+                                                    {employee.email}
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <span className="inline-flex max-w-[180px] rounded-md bg-[#F5F5F5] px-2.5 py-1 text-[10px] font-medium uppercase text-[#262626]">
                                                         {employee.bidang || bidang}
                                                     </span>
                                                 </td>
-                                                <td className="px-6 py-4"><EmployeeStatus status={employee.status} /></td>
+                                                <td className="px-6 py-4">
+                                                    <EmployeeStatus isActive={employee.is_active} />
+                                                </td>
                                                 <td className="px-6 py-4 text-right">
                                                     <div className="flex justify-end">
                                                         <ActionButton
@@ -476,7 +538,7 @@ export default function EmployeesIndex() {
                                     })
                                 ) : (
                                     <tr>
-                                        <td colSpan={4} className="py-12 text-center">
+                                        <td colSpan={6} className="py-12 text-center">
                                             <p className="text-sm font-semibold text-[#262626]">Tidak ada data pegawai ditemukan.</p>
                                             <p className="mt-1 text-xs text-[#7F8C8D]">Coba ubah kata kunci atau tab yang dipilih.</p>
                                         </td>
@@ -569,7 +631,7 @@ export default function EmployeesIndex() {
                                         Edit Pegawai
                                     </button>
                                     <hr className="my-1 border-[#E5E7EB]" />
-                                    {employee.status === 'Aktif' ? (
+                                    {isEmployeeActive(employee) ? (
                                         <button
                                             type="button"
                                             onClick={() => openStatusModal(employee)}
@@ -620,7 +682,7 @@ export default function EmployeesIndex() {
                         <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-4">
                             <div>
                                 <h2 className="font-montserrat text-lg font-bold text-[#262626]">Detail Pegawai</h2>
-                                <p className="mt-1 text-xs text-[#7F8C8D]">Informasi akun pegawai pada unit kerja Anda.</p>
+                                <p className="mt-1 text-xs text-[#7F8C8D]">Informasi akun pegawai pada bidang {bidang}.</p>
                             </div>
                             <button
                                 type="button"
@@ -634,15 +696,50 @@ export default function EmployeesIndex() {
 
                         <div className="flex flex-col items-center py-5 text-center">
                             <EmployeeAvatar name={selectedEmployee.name} />
-                            <h3 className="mt-3 font-montserrat text-base font-bold text-[#262626]">{selectedEmployee.name}</h3>
-                            <p className="mt-1 break-all text-xs text-[#7F8C8D]">{selectedEmployee.email}</p>
-                            <div className="mt-3"><EmployeeStatus status={selectedEmployee.status} /></div>
+                            <h3 className="mt-3 font-montserrat text-base font-bold text-[#262626]">
+                                {selectedEmployee.name}
+                            </h3>
+                            <p className="mt-0.5 font-mono text-xs text-[#525252]">
+                                @{selectedEmployee.username}
+                            </p>
+                            <p className="mt-1 break-all text-xs text-[#7F8C8D]">
+                                {selectedEmployee.email}
+                            </p>
+                            <div className="mt-3">
+                                <EmployeeStatus isActive={selectedEmployee.is_active} />
+                            </div>
                         </div>
 
                         <dl className="divide-y divide-[#E5E7EB] rounded-lg border border-[#E5E7EB]">
                             <div className="flex items-start justify-between gap-4 px-3.5 py-3 text-xs">
+                                <dt className="shrink-0 text-[#7F8C8D]">Nama Lengkap</dt>
+                                <dd className="text-right font-semibold text-[#262626]">
+                                    {selectedEmployee.name}
+                                </dd>
+                            </div>
+                            <div className="flex items-start justify-between gap-4 px-3.5 py-3 text-xs">
+                                <dt className="shrink-0 text-[#7F8C8D]">Username</dt>
+                                <dd className="text-right font-mono font-semibold text-[#262626]">
+                                    {selectedEmployee.username}
+                                </dd>
+                            </div>
+                            <div className="flex items-start justify-between gap-4 px-3.5 py-3 text-xs">
+                                <dt className="shrink-0 text-[#7F8C8D]">Email</dt>
+                                <dd className="break-all text-right font-medium text-[#262626]">
+                                    {selectedEmployee.email}
+                                </dd>
+                            </div>
+                            <div className="flex items-start justify-between gap-4 px-3.5 py-3 text-xs">
                                 <dt className="shrink-0 text-[#7F8C8D]">Bidang</dt>
-                                <dd className="text-right font-semibold text-[#262626]">{selectedEmployee.bidang || bidang}</dd>
+                                <dd className="text-right font-semibold text-[#262626]">
+                                    {selectedEmployee.bidang || bidang}
+                                </dd>
+                            </div>
+                            <div className="flex items-center justify-between gap-4 px-3.5 py-3 text-xs">
+                                <dt className="shrink-0 text-[#7F8C8D]">Status Akun</dt>
+                                <dd>
+                                    <EmployeeStatus isActive={selectedEmployee.is_active} />
+                                </dd>
                             </div>
                         </dl>
 
@@ -669,13 +766,13 @@ export default function EmployeesIndex() {
                 >
                     <div className="my-auto w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
                         <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FDECEC] text-[#D92020]">
-                            <Icon name={selectedEmployee.status === 'Aktif' ? 'alert' : 'check'} size={20} />
+                            <Icon name={isEmployeeActive(selectedEmployee) ? 'alert' : 'check'} size={20} />
                         </div>
                         <h2 className="mt-4 font-montserrat text-lg font-bold text-[#262626]">
-                            {selectedEmployee.status === 'Aktif' ? 'Nonaktifkan Pegawai?' : 'Aktifkan Kembali Pegawai?'}
+                            {isEmployeeActive(selectedEmployee) ? 'Nonaktifkan Pegawai?' : 'Aktifkan Kembali Pegawai?'}
                         </h2>
                         <p className="mt-2 text-xs leading-5 text-[#7F8C8D]">
-                            {selectedEmployee.status === 'Aktif'
+                            {isEmployeeActive(selectedEmployee)
                                 ? `Akun ${selectedEmployee.name} akan ditandai nonaktif pada tampilan demo.`
                                 : `Akun ${selectedEmployee.name} akan ditandai aktif kembali pada tampilan demo.`}
                         </p>
@@ -691,12 +788,12 @@ export default function EmployeesIndex() {
                                 type="button"
                                 onClick={handleConfirmStatus}
                                 className={`rounded-lg px-4 py-2.5 text-xs font-semibold text-white transition ${
-                                    selectedEmployee.status === 'Aktif'
+                                    isEmployeeActive(selectedEmployee)
                                         ? 'bg-[#D92020] hover:bg-[#B91C1C]'
                                         : 'bg-[#1E8E3E] hover:bg-[#166534]'
                                 }`}
                             >
-                                {selectedEmployee.status === 'Aktif' ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'}
+                                {isEmployeeActive(selectedEmployee) ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'}
                             </button>
                         </div>
                     </div>

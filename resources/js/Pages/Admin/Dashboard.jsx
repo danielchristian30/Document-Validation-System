@@ -9,7 +9,7 @@ const docs = [
         name: 'Laporan Statistik Kependudukan Triwulan III',
         owner: 'Ni Made Puspita',
         date: '5 Nov 2026 · 09.42',
-        status: 'Menunggu Verifikasi',
+        status: 'Valid',
     },
     {
         id: 2,
@@ -23,7 +23,7 @@ const docs = [
         name: 'Laporan Indikator Pembangunan',
         owner: 'Ni Luh Sari',
         date: '4 Nov 2026 · 15.16',
-        status: 'Terverifikasi',
+        status: 'Dicabut',
     },
 ];
 
@@ -37,11 +37,6 @@ function Icon({ name, className = 'h-5 w-5' }) {
         document: (
             <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-            </svg>
-        ),
-        clock: (
-            <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 2m6-2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
         ),
         check: (
@@ -84,11 +79,6 @@ function StatCard({ label, value, detail, icon, tone = 'maroon' }) {
             iconBg: 'bg-[#FCEBEC]',
             iconText: 'text-[#8B0F14]',
         },
-        amber: {
-            value: 'text-[#A66A00]',
-            iconBg: 'bg-[#FFF4D6]',
-            iconText: 'text-[#A66A00]',
-        },
         green: {
             value: 'text-[#1E8E3E]',
             iconBg: 'bg-[#E6F4EA]',
@@ -125,9 +115,8 @@ function StatCard({ label, value, detail, icon, tone = 'maroon' }) {
 
 function StatusBadge({ status }) {
     const styles = {
-        'Menunggu Verifikasi': 'bg-[#FFF4D6] text-[#A66A00]',
         Valid: 'bg-[#E6F4EA] text-[#1E8E3E]',
-        Terverifikasi: 'bg-[#E6F4EA] text-[#1E8E3E]',
+        Dicabut: 'bg-[#FCEBEC] text-[#D92020]',
     };
 
     return (
@@ -155,7 +144,7 @@ export default function AdminDashboard({ user: pageUser }) {
             tone: 'maroon',
         },
         {
-            title: 'Dokumen berhasil diverifikasi',
+            title: 'Dokumen dinyatakan valid',
             description: 'Data Perkembangan Ekonomi Daerah',
             actor: 'Admin Bidang',
             time: '08.50 WITA',
@@ -163,19 +152,19 @@ export default function AdminDashboard({ user: pageUser }) {
             tone: 'green',
         },
         {
-            title: 'Perbaikan dokumen diminta',
-            description: 'Rekapitulasi Data Sektoral',
+            title: 'Dokumen dicabut',
+            description: 'Laporan Indikator Pembangunan',
             actor: 'Admin Bidang',
             time: 'Kemarin',
-            icon: 'alert',
-            tone: 'amber',
+            icon: 'shield',
+            tone: 'red',
         },
     ];
 
     const activityTones = {
         maroon: 'bg-[#FCEBEC] text-[#8B0F14]',
         green: 'bg-[#E6F4EA] text-[#1E8E3E]',
-        amber: 'bg-[#FFF4D6] text-[#A66A00]',
+        red: 'bg-[#FCEBEC] text-[#D92020]',
     };
 
     return (
@@ -184,7 +173,7 @@ export default function AdminDashboard({ user: pageUser }) {
 
             <PageHeader
                 title="Dashboard Admin"
-                description={`Pantau dokumen, aktivitas pegawai, dan status verifikasi pada ${bidang}.`}
+                description={`Pantau dokumen, aktivitas pegawai, dan status keabsahan dokumen pada ${bidang}.`}
             />
 
             {/* Ruang lingkup bidang */}
@@ -192,7 +181,7 @@ export default function AdminDashboard({ user: pageUser }) {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex min-w-0 items-center gap-3">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14] transition-transform duration-200 group-hover:scale-110">
-                            <Icon name="building" size={20} />
+                            <Icon name="building" className="h-5 w-5" />
                         </span>
                         <div className="min-w-0">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
@@ -205,11 +194,12 @@ export default function AdminDashboard({ user: pageUser }) {
             </section>
 
             {/* Statistik khusus bidang */}
-            <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                 <StatCard label="Total Dokumen" value="248" detail={`Dokumen pada bidang ${bidang}`} icon="document" tone="maroon" />
-                <StatCard label="Menunggu Verifikasi" value="18" detail="Perlu ditinjau admin" icon="clock" tone="amber" />
-                <StatCard label="Dokumen Valid" value="214" detail="Sudah terverifikasi" icon="check" tone="green" />
-                <StatCard label="Dokumen Dicabut" value="16" detail="Tidak lagi berlaku" icon="shield" tone="red" />
+                <StatCard label="Dokumen Valid" value="232" detail="Dokumen sah dan berlaku" icon="check" tone="green" />
+                <div className="col-span-2 lg:col-span-1">
+                    <StatCard label="Dokumen Dicabut" value="16" detail="Tidak lagi berlaku" icon="shield" tone="red" />
+                </div>
             </section>
 
             {/* Dokumen dan aktivitas bidang */}
@@ -237,9 +227,10 @@ export default function AdminDashboard({ user: pageUser }) {
                                 <p className="text-xs font-bold text-[#262626] transition-colors group-hover:text-[#8B0F14]">
                                     {doc.name}
                                 </p>
-                                <p className="font-mono text-[10px] text-[#7F8C8D]">{doc.code}</p>
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-[10px] text-[#7F8C8D]">{doc.owner}</span>
+                                    <span className="text-[10px] text-[#7F8C8D]">
+                                        {doc.owner} · {doc.date}
+                                    </span>
                                     <StatusBadge status={doc.status} />
                                 </div>
                             </article>
@@ -262,7 +253,6 @@ export default function AdminDashboard({ user: pageUser }) {
                                     <tr key={doc.id} className="transition-colors duration-150 hover:bg-[#FCEBEC]/30">
                                         <td className="px-5 py-4">
                                             <b className="font-semibold text-[#262626]">{doc.name}</b>
-                                            <p className="mt-1 font-mono text-[10px] text-[#7F8C8D]">{doc.code}</p>
                                         </td>
                                         <td className="px-5 py-4 text-[#525252]">{doc.owner}</td>
                                         <td className="px-5 py-4 text-[10px] text-[#7F8C8D]">{doc.date}</td>

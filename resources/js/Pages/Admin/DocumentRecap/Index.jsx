@@ -61,20 +61,20 @@ const RECAP_DATA = {
   },
 };
 
-// Seed Log Aktivitas Dokumen
+// Seed Log Aktivitas Dokumen (Tanpa kode dokumen & hanya status Valid / Dicabut)
 const INITIAL_LOGS = [
-  { id: 1, code: 'DOC-2026-0148', document: 'Surat Keterangan Domisili', category: 'Surat Keterangan', actor: 'Ni Made Puspita', action: 'Dokumen ditandatangani', date: '28 Okt 2026, 09.42', status: 'Terverifikasi' },
-  { id: 2, code: 'DOC-2026-0147', document: 'Surat Permohonan Informasi', category: 'Surat Permohonan', actor: 'I Putu Aditya', action: 'Dokumen diunggah', date: '28 Okt 2026, 09.15', status: 'Menunggu Verifikasi' },
-  { id: 3, code: 'DOC-2026-0146', document: 'Surat Rekomendasi Usaha', category: 'Surat Rekomendasi', actor: 'Ni Luh Sari', action: 'Kategori diperbarui', date: '28 Okt 2026, 08.58', status: 'Valid' },
-  { id: 4, code: 'DOC-2026-0145', document: 'Surat Pengantar RT/RW', category: 'Surat Pengantar', actor: 'I Made Wira', action: 'Dokumen diperiksa', date: '27 Okt 2026, 16.35', status: 'Menunggu Verifikasi' },
-  { id: 5, code: 'DOC-2026-0144', document: 'Surat Keterangan Usaha', category: 'Surat Keterangan', actor: 'Ni Made Puspita', action: 'Dokumen diverifikasi', date: '27 Okt 2026, 15.20', status: 'Terverifikasi' },
-  { id: 6, code: 'DOC-2026-0143', document: 'Surat Keterangan Tidak Mampu', category: 'Surat Keterangan', actor: 'I Kadek Mahendra', action: 'Dokumen diterbitkan', date: '27 Okt 2026, 13.04', status: 'Valid' },
-  { id: 7, code: 'DOC-2026-0142', document: 'Surat Rekomendasi Kegiatan', category: 'Surat Rekomendasi', actor: 'Komang Pradnya', action: 'Dokumen dicabut', date: '27 Okt 2026, 11.45', status: 'Dicabut' },
-  { id: 8, code: 'DOC-2026-0141', document: 'Laporan Rekapitulasi Data Sektoral', category: 'Data Sektoral', actor: 'I Putu Aditya', action: 'Dokumen diunggah', date: '26 Okt 2026, 14.10', status: 'Valid' },
-  { id: 9, code: 'DOC-2026-0140', document: 'Surat Izin Penelitian Sektor TIK', category: 'Surat Permohonan', actor: 'Ni Made Puspita', action: 'Dokumen diverifikasi', date: '26 Okt 2026, 11.20', status: 'Terverifikasi' },
-  { id: 10, code: 'DOC-2026-0139', document: 'Profil Wilayah Denpasar Barat', category: 'Profil Wilayah', actor: 'Ni Luh Sari', action: 'Dokumen diterbitkan', date: '25 Okt 2026, 16.45', status: 'Valid' },
-  { id: 11, code: 'DOC-2026-0138', document: 'Surat Permohonan Walidata', category: 'Surat Permohonan', actor: 'I Made Wira', action: 'Dokumen diunggah', date: '25 Okt 2026, 10.30', status: 'Menunggu Verifikasi' },
-  { id: 12, code: 'DOC-2026-0137', document: 'Berita Acara Statistik Sektoral', category: 'Data Sektoral', actor: 'I Putu Aditya', action: 'Dokumen dicabut', date: '24 Okt 2026, 09.15', status: 'Dicabut' },
+  { id: 1, document: 'Surat Keterangan Domisili', category: 'Surat Keterangan', actor: 'Ni Made Puspita', action: 'Dokumen ditandatangani', date: '28 Okt 2026, 09.42', status: 'Valid' },
+  { id: 2, document: 'Surat Permohonan Informasi', category: 'Surat Permohonan', actor: 'I Putu Aditya', action: 'Dokumen diunggah', date: '28 Okt 2026, 09.15', status: 'Valid' },
+  { id: 3, document: 'Surat Rekomendasi Usaha', category: 'Surat Rekomendasi', actor: 'Ni Luh Sari', action: 'Kategori diperbarui', date: '28 Okt 2026, 08.58', status: 'Valid' },
+  { id: 4, document: 'Surat Pengantar RT/RW', category: 'Surat Pengantar', actor: 'I Made Wira', action: 'Dokumen diperiksa', date: '27 Okt 2026, 16.35', status: 'Valid' },
+  { id: 5, document: 'Surat Keterangan Usaha', category: 'Surat Keterangan', actor: 'Ni Made Puspita', action: 'Dokumen disahkan', date: '27 Okt 2026, 15.20', status: 'Valid' },
+  { id: 6, document: 'Surat Keterangan Tidak Mampu', category: 'Surat Keterangan', actor: 'I Kadek Mahendra', action: 'Dokumen diterbitkan', date: '27 Okt 2026, 13.04', status: 'Valid' },
+  { id: 7, document: 'Surat Rekomendasi Kegiatan', category: 'Surat Rekomendasi', actor: 'Komang Pradnya', action: 'Dokumen dicabut', date: '27 Okt 2026, 11.45', status: 'Dicabut' },
+  { id: 8, document: 'Laporan Rekapitulasi Data Sektoral', category: 'Data Sektoral', actor: 'I Putu Aditya', action: 'Dokumen diunggah', date: '26 Okt 2026, 14.10', status: 'Valid' },
+  { id: 9, document: 'Surat Izin Penelitian Sektor TIK', category: 'Surat Permohonan', actor: 'Ni Made Puspita', action: 'Dokumen disahkan', date: '26 Okt 2026, 11.20', status: 'Valid' },
+  { id: 10, document: 'Profil Wilayah Denpasar Barat', category: 'Profil Wilayah', actor: 'Ni Luh Sari', action: 'Dokumen diterbitkan', date: '25 Okt 2026, 16.45', status: 'Valid' },
+  { id: 11, document: 'Surat Permohonan Walidata', category: 'Surat Permohonan', actor: 'I Made Wira', action: 'Dokumen diunggah', date: '25 Okt 2026, 10.30', status: 'Valid' },
+  { id: 12, document: 'Berita Acara Statistik Sektoral', category: 'Data Sektoral', actor: 'I Putu Aditya', action: 'Dokumen dicabut', date: '24 Okt 2026, 09.15', status: 'Dicabut' },
 ];
 
 export default function DocumentRecapIndex() {
@@ -120,7 +120,7 @@ export default function DocumentRecapIndex() {
     const keyword = searchQuery.trim().toLowerCase();
     return logs.filter((log) => {
       if (!keyword) return true;
-      return [log.code, log.document, log.category, log.actor, log.action]
+      return [log.document, log.category, log.actor, log.action]
         .some((val) => val.toLowerCase().includes(keyword));
     });
   }, [logs, searchQuery]);
@@ -162,7 +162,7 @@ export default function DocumentRecapIndex() {
   };
 
   const statusItems = [
-    ['Valid', d.valid, 'bg-[#1E8E3E]', 'Dokumen sah dan terverifikasi.'],
+    ['Valid', d.valid, 'bg-[#1E8E3E]', 'Dokumen sah dan berlaku.'],
     ['Dicabut', d.revoked, 'bg-[#D92020]', 'Dokumen dinyatakan tidak berlaku.'],
   ];
 
@@ -170,7 +170,7 @@ export default function DocumentRecapIndex() {
     <AdminLayout>
       <Head title="Rekapitulasi Dokumen - SIVALDEN" />
 
-      {/* TOAST ALERT SYSTEM (SAMAKAN DENGAN SUPERADMIN USERS) */}
+      {/* TOAST ALERT SYSTEM */}
       {mounted && toast && createPortal(
         <>
           <style>{`
@@ -265,16 +265,6 @@ export default function DocumentRecapIndex() {
       <PageHeader
         title="Rekapitulasi Dokumen"
         description={`Ringkasan rekapitulasi dan log aktivitas dokumen yang dikelola ${bidang}.`}
-        action={
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#8B0F14] bg-white px-5 py-2.5 text-xs font-semibold text-[#8B0F14] hover:bg-[#FCEBEC] sm:w-auto"
-          >
-            <Icon name="download" size={15} />
-            Cetak Rekap
-          </button>
-        }
       />
 
       {/* Filter Periode */}
@@ -425,38 +415,54 @@ export default function DocumentRecapIndex() {
         </div>
       </section>
 
-      {/* LOG AKTIVITAS DOKUMEN DENGAN REFRESH & PAGINASI */}
+      {/* LOG AKTIVITAS DOKUMEN DENGAN SEARCH, REFRESH, CETAK REKAP & PAGINASI */}
       <section className="mt-6 min-w-0 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-sm">
-        {/* HEADER TABEL: SEARCH & REFRESH BUTTON */}
-        <div className="flex flex-col gap-3 p-4 border-b border-[#E5E7EB] sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <PanelHeader
-            title="Aktivitas Dokumen Terbaru"
-            subtitle="Jejak aktivitas dokumen terkini dalam sistem."
-          />
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            <div className="w-full sm:w-64">
-              <SearchField
-                value={searchQuery}
-                onChange={setSearchQuery}
-                placeholder="Cari aktivitas..."
-              />
+        {/* HEADER TABEL: SEARCH, REFRESH & CETAK REKAP */}
+        <div className="flex flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-5">
+          <div>
+            <h3 className="font-montserrat text-base font-bold text-[#262626]">
+              Aktivitas Dokumen Terbaru
+            </h3>
+            <p className="mt-0.5 text-xs text-[#7F8C8D]">
+              Jejak aktivitas dokumen terkini dalam sistem.
+            </p>
+          </div>
+
+          <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center lg:w-auto">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <div className="w-full sm:w-64">
+                <SearchField
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  placeholder="Cari aktivitas..."
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleRefreshLogs}
+                disabled={isRefreshing}
+                title="Refresh Log Aktivitas"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#7F8C8D] shadow-sm transition hover:bg-[#F5F5F5] hover:text-[#262626] disabled:opacity-50"
+              >
+                <svg
+                  className={`h-4 w-4 ${isRefreshing ? 'animate-spin text-[#8B0F14]' : ''}`}
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
             </div>
+
             <button
               type="button"
-              onClick={handleRefreshLogs}
-              disabled={isRefreshing}
-              title="Refresh Log Aktivitas"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#7F8C8D] shadow-sm transition hover:bg-[#F5F5F5] hover:text-[#262626] disabled:opacity-50"
+              onClick={handlePrint}
+              className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 sm:w-auto"
             >
-              <svg
-                className={`h-4 w-4 ${isRefreshing ? 'animate-spin text-[#8B0F14]' : ''}`}
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-              </svg>
+              <Icon name="download" size={15} />
+              Cetak Rekap
             </button>
           </div>
         </div>
@@ -472,7 +478,7 @@ export default function DocumentRecapIndex() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-xs font-bold text-[#262626]">{log.document}</p>
-                    <p className="mt-0.5 break-all font-mono text-[10px] text-[#7F8C8D]">{log.code}</p>
+                    <p className="mt-0.5 text-[10px] text-[#7F8C8D]">{log.category}</p>
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F1F2] pt-2">
@@ -507,8 +513,8 @@ export default function DocumentRecapIndex() {
                   <tr key={log.id} className="transition hover:bg-[#FCEBEC]/20">
                     <td className="px-5 py-3.5">
                       <p className="font-semibold text-[#262626]">{log.document}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-[#7F8C8D]">
-                        {log.code} · {log.category}
+                      <p className="mt-0.5 text-[10px] text-[#7F8C8D]">
+                        {log.category}
                       </p>
                     </td>
                     <td className="px-5 py-3.5 text-[#525252]">{log.action}</td>

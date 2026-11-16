@@ -243,6 +243,7 @@ export default function UsersIndex({
     const filteredUsers = currentList.filter(
         (u) =>
             u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            (u.username && u.username.toLowerCase().includes(searchQuery.toLowerCase())) ||
             u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
             u.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
             (u.bidang && u.bidang.toLowerCase().includes(searchQuery.toLowerCase()))
@@ -797,6 +798,10 @@ export default function UsersIndex({
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Nama Lengkap</span>
                                 <span className="font-semibold text-[#262626]">{selectedUser.name}</span>
+                            </div>
+                            <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                <span className="text-[#7F8C8D]">Username</span>
+                                <span className="font-semibold text-[#262626]">{selectedUser.username}</span>
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Email</span>
