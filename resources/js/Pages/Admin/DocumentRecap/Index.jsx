@@ -22,6 +22,11 @@ const RECAP_DATA = {
       ['Data Sektoral', 68],
       ['Profil Wilayah', 51],
       ['Dokumen Lainnya', 37],
+      ['Dokumen Lainnya', 37],
+      ['Dokumen Lainnya', 37],
+      ['Dokumen Lainnya', 37],
+      ['Dokumen Lainnya', 37],
+      ['Dokumen Lainnya', 37],
     ],
   },
   '3bulan': {
@@ -112,8 +117,10 @@ export default function DocumentRecapIndex() {
 
   const d = RECAP_DATA[period];
   const pct = (n) => `${((n / d.total) * 100).toFixed(1).replace('.', ',')}%`;
-  const maxTrend = Math.max(...d.trend.map((x) => x[1]));
-  const maxCat = Math.max(...d.cats.map((x) => x[1]));
+  const validWidth = d.total > 0 ? (d.valid / d.total) * 100 : 0;
+  const revokedWidth = d.total > 0 ? (d.revoked / d.total) * 100 : 0;
+  const maxTrend = Math.max(...d.trend.map((x) => x[1]), 1);
+  const maxCat = Math.max(...d.cats.map((x) => x[1]), 1);
 
   // Logika Filter & Paginasi Aktivitas
   const filteredLogs = useMemo(() => {
@@ -319,59 +326,61 @@ export default function DocumentRecapIndex() {
       {/* 1 BARIS GRID: TREN DOKUMEN, KOMPOSISI STATUS, REKAP PER KATEGORI */}
       <section className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* 1. Bar Chart Tren */}
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex min-w-0 flex-col rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
           <PanelHeader
             title="Tren Dokumen"
             subtitle="Jumlah dokumen masuk pada rentang waktu."
           />
-          <div className="mt-6 flex h-44 items-end gap-2 border-b border-l border-[#E5E7EB] px-2 pb-2 pl-3">
-            {d.trend.map(([label, value]) => (
-              <div
-                key={label}
-                className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
-              >
-                <span className="text-[9px] font-semibold text-[#525252]">
-                  {value}
-                </span>
+          <div className="mt-5 flex flex-1 items-end overflow-x-auto pb-1">
+            <div className="flex h-44 w-full min-w-[240px] items-end gap-2 border-b border-l border-[#E5E7EB] px-2 pb-2 pl-3">
+              {d.trend.map(([label, value]) => (
                 <div
-                  className="flex w-full max-w-10 items-end"
-                  style={{ height: `${Math.max((value / maxTrend) * 78, 5)}%` }}
+                  key={label}
+                  className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
                 >
-                  <div className="h-full w-full rounded-t-md bg-[#8B0F14]" />
+                  <span className="text-[9px] font-semibold text-[#525252]">
+                    {value}
+                  </span>
+                  <div
+                    className="flex w-full max-w-10 items-end"
+                    style={{ height: `${Math.max((value / maxTrend) * 78, 5)}%` }}
+                  >
+                    <div className="h-full w-full rounded-t-md bg-[#8B0F14] transition-all duration-300" />
+                  </div>
+                  <span className="w-full truncate text-center text-[9px] text-[#7F8C8D]">
+                    {label}
+                  </span>
                 </div>
-                <span className="truncate text-center text-[9px] text-[#7F8C8D]">
-                  {label}
-                </span>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
 
         {/* 2. Breakdown Status */}
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
-          <div>
-            <PanelHeader
-              title="Komposisi Status"
-              subtitle="Perbandingan status dokumen pada periode."
-            />
+        <div className="flex min-w-0 flex-col rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
+          <PanelHeader
+            title="Komposisi Status"
+            subtitle="Perbandingan status dokumen pada periode."
+          />
 
-            <div className="mt-6 flex h-3 overflow-hidden rounded-full bg-[#F5F5F5]">
+          <div className="mt-5 flex flex-1 flex-col justify-center">
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#F5F5F5]">
               <div
-                className="bg-[#1E8E3E]"
-                style={{ width: `${pct(d.valid)}` }}
+                className="bg-[#1E8E3E] transition-all duration-300"
+                style={{ width: `${validWidth}%` }}
               />
               <div
-                className="bg-[#D92020]"
-                style={{ width: `${pct(d.revoked)}` }}
+                className="bg-[#D92020] transition-all duration-300"
+                style={{ width: `${revokedWidth}%` }}
               />
             </div>
 
             <div className="mt-5 space-y-4">
               {statusItems.map(([label, value, color, desc]) => (
-                <div key={label}>
+                <div key={label} className="rounded-lg bg-[#F9FAFB] p-3">
                   <div className="flex items-center justify-between gap-3">
                     <span className="flex items-center gap-2 text-xs font-semibold text-[#262626]">
-                      <i className={`h-2.5 w-2.5 rounded-full ${color}`} />
+                      <i className={`h-2.5 w-2.5 shrink-0 rounded-full ${color}`} />
                       {label}
                     </span>
                     <b className="text-xs text-[#262626]">
@@ -388,29 +397,36 @@ export default function DocumentRecapIndex() {
           </div>
         </div>
 
-        {/* 3. Progress per Kategori */}
-        <div className="flex flex-col justify-between rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
-          <div>
-            <PanelHeader
-              title="Rekap Kategori"
-              subtitle="Jumlah dokumen berdasarkan kelompok."
-            />
-            <div className="mt-5 space-y-3.5">
-              {d.cats.map(([label, value]) => (
-                <div key={label}>
-                  <div className="mb-1 flex items-center justify-between gap-3">
-                    <span className="truncate text-xs text-[#525252]">{label}</span>
-                    <b className="text-xs text-[#262626]">{value.toLocaleString('id-ID')}</b>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-[#F1F2F3]">
-                    <div
-                      className="h-full rounded-full bg-[#8B0F14]"
-                      style={{ width: `${(value / maxCat) * 100}%` }}
-                    />
-                  </div>
+        {/* 3. Progress per Kategori (Scrollable saat kategori banyak) */}
+        <div className="flex min-w-0 flex-col rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
+          <PanelHeader
+            title="Rekap Kategori"
+            subtitle="Jumlah dokumen berdasarkan kelompok."
+            action={
+              <span className="w-fit shrink-0 rounded-full bg-[#FCEBEC] px-2.5 py-0.5 text-[10px] font-semibold text-[#8B0F14]">
+                {d.cats.length} Kategori
+              </span>
+            }
+          />
+          <div className="mt-4 max-h-48 space-y-3.5 overflow-y-auto pr-1.5 [scrollbar-color:#D1D5DB_transparent] [scrollbar-width:thin]">
+            {d.cats.map(([label, value], idx) => (
+              <div key={`${label}-${idx}`}>
+                <div className="mb-1 flex items-center justify-between gap-3">
+                  <span className="truncate text-xs text-[#525252]" title={label}>
+                    {label}
+                  </span>
+                  <b className="shrink-0 text-xs text-[#262626]">
+                    {value.toLocaleString('id-ID')}
+                  </b>
                 </div>
-              ))}
-            </div>
+                <div className="h-2 overflow-hidden rounded-full bg-[#F1F2F3]">
+                  <div
+                    className="h-full rounded-full bg-[#8B0F14] transition-all duration-300"
+                    style={{ width: `${(value / maxCat) * 100}%` }}
+                  />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>

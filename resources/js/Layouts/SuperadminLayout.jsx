@@ -179,8 +179,8 @@ export default function SuperadminLayout({ children }) {
                         {isProfileOpen && (
                             <div className="absolute bottom-full left-4 right-4 z-50 mb-2 overflow-hidden rounded-[8px] border border-[#E5E7EB] bg-white shadow-xl">
                                 <div className="border-b border-[#E5E7EB] px-4 py-2.5">
-                                    <p className="truncate text-xs font-bold uppercase text-[#262626]">{user?.username || 'Super Admin'}</p>
-                                    <p className="truncate text-[10px] text-[#7F8C8D]">{user?.email || 'admin@denpasarkota.go.id'}</p>
+                                    <p className="truncate text-xs font-bold uppercase text-[#262626]">{user?.name || 'Super Admin'}</p>
+                                    <p className="truncate text-[10px] text-[#7F8C8D]">{user?.email || 'superadmin@denpasarkota.go.id'}</p>
                                 </div>
                                 <ProfileActions user={user} onNavigate={() => setIsProfileOpen(false)} />
                             </div>
@@ -197,8 +197,8 @@ export default function SuperadminLayout({ children }) {
                                     {(user?.username || user?.email || 'S').charAt(0).toUpperCase()}
                                 </div>
                                 <div className="min-w-0">
-                                    <p className="truncate text-xs font-bold uppercase text-white">{user?.username || 'Super Admin'}</p>
-                                    <p className="truncate text-[10px] text-white/70">{user?.email || 'admin@denpasarkota.go.id'}</p>
+                                    <p className="truncate text-xs font-bold uppercase text-white">{user?.name || 'Super Admin'}</p>
+                                    <p className="truncate text-[10px] text-white/70">{user?.email || 'superadmin@denpasarkota.go.id'}</p>
                                 </div>
                             </div>
                             <svg className={`h-4 w-4 shrink-0 text-white/80 transition-transform duration-300 ${isProfileOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">

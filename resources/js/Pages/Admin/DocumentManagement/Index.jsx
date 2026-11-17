@@ -94,6 +94,7 @@ export default function DocumentManagementIndex() {
   const [catActiveTab, setCatActiveTab] = useState('all'); // all | active | inactive
   const [catSearchQuery, setCatSearchQuery] = useState('');
   const [catCurrentPage, setCatCurrentPage] = useState(1);
+  const [categoryToToggle, setCategoryToToggle] = useState(null);
 
   // State Data Dokumen (Pencabutan / Status)
   const [docs, setDocs] = useState(() => seedDocs(bidang));
@@ -102,6 +103,7 @@ export default function DocumentManagementIndex() {
   const [docCurrentPage, setDocCurrentPage] = useState(1);
   const [selectedRevokeDoc, setSelectedRevokeDoc] = useState(null);
   const [revokeReason, setRevokeReason] = useState('');
+  const [showRevokeConfirmModal, setShowRevokeConfirmModal] = useState(false);
 
   // State Dropdown Aksi Titik Tiga
   const [activeDropdown, setActiveDropdown] = useState(null);
@@ -217,16 +219,26 @@ export default function DocumentManagementIndex() {
     closeDropdown();
   };
 
-  const handleToggleCategoryStatus = (cat) => {
+  const openCategoryStatusModal = (cat) => {
+    setCategoryToToggle(cat);
+    closeDropdown();
+  };
+
+  const handleConfirmCategoryStatus = () => {
+    if (!categoryToToggle) return;
+
+    const nextActive = !categoryToToggle.is_active;
     setCategories((prev) =>
-      prev.map((item) => (item.id === cat.id ? { ...item, is_active: !item.is_active } : item))
+      prev.map((item) =>
+        item.id === categoryToToggle.id ? { ...item, is_active: nextActive } : item
+      )
     );
     setToast({
       id: Date.now(),
       type: 'success',
-      message: `Status kategori "${cat.name}" diubah menjadi ${!cat.is_active ? 'Aktif' : 'Nonaktif'}.`,
+      message: `Kategori "${categoryToToggle.name}" berhasil ${nextActive ? 'diaktifkan kembali' : 'dinonaktifkan'}.`,
     });
-    closeDropdown();
+    setCategoryToToggle(null);
   };
 
   const handleSaveCategory = (formData) => {
@@ -248,8 +260,13 @@ export default function DocumentManagementIndex() {
   };
 
   // --- HANDLER PENCABUTAN DOKUMEN ---
-  const handleConfirmRevoke = (e) => {
+  const handleSubmitRevokeReason = (e) => {
     e.preventDefault();
+    if (!selectedRevokeDoc || revokeReason.trim().length < 5) return;
+    setShowRevokeConfirmModal(true);
+  };
+
+  const handleConfirmRevoke = () => {
     if (!selectedRevokeDoc || revokeReason.trim().length < 5) return;
 
     setDocs((old) =>
@@ -266,6 +283,7 @@ export default function DocumentManagementIndex() {
       message: `Dokumen "${selectedRevokeDoc.name}" berhasil dicabut.`,
     });
 
+    setShowRevokeConfirmModal(false);
     setSelectedRevokeDoc(null);
     setRevokeReason('');
   };
@@ -658,6 +676,7 @@ export default function DocumentManagementIndex() {
                         onClick={() => {
                           setSelectedRevokeDoc(d);
                           setRevokeReason('');
+                          setShowRevokeConfirmModal(false);
                         }}
                         className="w-full rounded-lg border border-[#D92020]/30 bg-white px-3 py-2.5 text-xs font-semibold text-[#D92020] transition hover:border-[#D92020] hover:bg-[#FDECEC] focus:border-[#D92020] focus:outline-none focus:ring-2 focus:ring-[#D92020]/20"
                       >
@@ -710,6 +729,7 @@ export default function DocumentManagementIndex() {
                               onClick={() => {
                                 setSelectedRevokeDoc(d);
                                 setRevokeReason('');
+                                setShowRevokeConfirmModal(false);
                               }}
                               className="rounded-lg border border-[#D92020]/30 bg-white px-3 py-2 text-[10px] font-semibold text-[#D92020] transition hover:border-[#D92020] hover:bg-[#FDECEC] focus:border-[#D92020] focus:outline-none focus:ring-2 focus:ring-[#D92020]/20"
                             >
@@ -807,7 +827,7 @@ export default function DocumentManagementIndex() {
                   {category.is_active ? (
                     <button
                       type="button"
-                      onClick={() => handleToggleCategoryStatus(category)}
+                      onClick={() => openCategoryStatusModal(category)}
                       className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#D92020] transition hover:bg-[#D92020]/10"
                     >
                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -818,7 +838,7 @@ export default function DocumentManagementIndex() {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => handleToggleCategoryStatus(category)}
+                      onClick={() => openCategoryStatusModal(category)}
                       className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#1E8E3E] transition hover:bg-[#1E8E3E]/10"
                     >
                       <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -842,43 +862,102 @@ export default function DocumentManagementIndex() {
         onSave={handleSaveCategory}
       />
 
-      {/* MODAL PENCABUTAN DOKUMEN */}
-      {selectedRevokeDoc && (
+      {/* MODAL KONFIRMASI NONAKTIFKAN / AKTIFKAN KATEGORI (STYLE SUPERADMIN) */}
+      {mounted && categoryToToggle && createPortal(
         <div
-          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/40 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setCategoryToToggle(null);
+          }}
+        >
+          <div
+            className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${categoryToToggle.is_active ? 'bg-[#FCEBEC] text-[#D92020]' : 'bg-[#E6F4EA] text-[#1E8E3E]'}`}>
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-montserrat text-base font-bold text-[#262626]">
+                  {categoryToToggle.is_active ? 'Nonaktifkan Kategori Dokumen?' : 'Aktifkan Kembali Kategori?'}
+                </h3>
+                <p className="mt-1.5 text-xs leading-5 text-[#7F8C8D]">
+                  {categoryToToggle.is_active
+                    ? `Apakah Anda yakin ingin menonaktifkan kategori "${categoryToToggle.name}"? Kategori yang nonaktif tidak dapat digunakan untuk dokumen baru.`
+                    : `Apakah Anda yakin ingin mengaktifkan kembali kategori "${categoryToToggle.name}" agar dapat digunakan pada sistem?`}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:justify-end sm:gap-2.5">
+              <button
+                type="button"
+                onClick={() => setCategoryToToggle(null)}
+                className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/20 sm:w-auto"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCategoryStatus}
+                className={`w-full rounded-lg px-4 py-2.5 text-xs font-semibold text-white transition focus:outline-none sm:w-auto ${
+                  categoryToToggle.is_active
+                    ? 'bg-[#D92020] hover:bg-[#B51A1A] focus:ring-2 focus:ring-[#D92020]/30'
+                    : 'bg-[#1E8E3E] hover:bg-[#166E2E] focus:ring-2 focus:ring-[#1E8E3E]/30'
+                }`}
+              >
+                {categoryToToggle.is_active ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL FORM ALASAN PENCABUTAN DOKUMEN */}
+      {mounted && selectedRevokeDoc && !showRevokeConfirmModal && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setSelectedRevokeDoc(null);
           }}
         >
           <form
-            onSubmit={handleConfirmRevoke}
-            className="my-auto w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-6"
+            onSubmit={handleSubmitRevokeReason}
+            onClick={(e) => e.stopPropagation()}
+            className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-6"
           >
-            <div className="flex items-start gap-3 border-b border-[#E5E7EB] pb-4">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FDECEC] text-[#D92020]">
-                <Icon name="shield" size={19} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-montserrat text-lg font-bold text-[#262626]">
-                  Konfirmasi Pencabutan Dokumen
-                </h2>
-                <p className="mt-1 text-xs leading-5 text-[#7F8C8D]">
-                  Dokumen akan ditandai tidak berlaku (Dicabut) pada sistem.
-                </p>
+            <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
+              <div className="flex items-start gap-3.5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FCEBEC] text-[#D92020]">
+                  <Icon name="shield" size={20} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="font-montserrat text-base font-bold text-[#262626]">
+                    Pencabutan Dokumen
+                  </h2>
+                  <p className="mt-1 text-xs leading-5 text-[#7F8C8D]">
+                    Masukkan alasan pencabutan sebelum mengonfirmasi status dokumen.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
+                aria-label="Tutup modal"
                 onClick={() => setSelectedRevokeDoc(null)}
-                className="rounded-lg p-1 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/20"
+                className="rounded-lg p-1.5 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/20"
               >
                 <Icon name="x" size={18} />
               </button>
             </div>
 
-            <div className="mt-4 rounded-lg bg-[#F9FAFB] p-3.5">
-              <p className="text-sm font-bold text-[#262626]">{selectedRevokeDoc.name}</p>
+            <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5">
+              <p className="break-words text-xs font-bold text-[#262626]">{selectedRevokeDoc.name}</p>
               <p className="mt-1 font-mono text-[10px] text-[#7F8C8D]">
-                {selectedRevokeDoc.category}
+                {selectedRevokeDoc.category} · {selectedRevokeDoc.owner}
               </p>
             </div>
 
@@ -892,28 +971,89 @@ export default function DocumentManagementIndex() {
                 rows={4}
                 value={revokeReason}
                 onChange={(e) => setRevokeReason(e.target.value)}
-                placeholder="Jelaskan alasan mengapa dokumen ini perlu dicabut..."
+                placeholder="Jelaskan alasan mengapa dokumen ini perlu dicabut (minimal 5 karakter)..."
                 className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2.5 text-xs text-[#262626] placeholder-[#9CA3AF] outline-none transition focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
               />
             </label>
 
-            <div className="mt-5 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:justify-end">
+            <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:justify-end sm:gap-2.5">
               <button
                 type="button"
                 onClick={() => setSelectedRevokeDoc(null)}
-                className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#262626] transition hover:bg-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/20"
+                className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/20 sm:w-auto"
               >
                 Batal
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-[#D92020] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#B51A1A] focus:outline-none focus:ring-2 focus:ring-[#D92020]/30"
+                className="w-full rounded-lg bg-[#D92020] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#B51A1A] focus:outline-none focus:ring-2 focus:ring-[#D92020]/30 sm:w-auto"
               >
-                Konfirmasi Pencabutan
+                Cabut Dokumen
               </button>
             </div>
           </form>
-        </div>
+        </div>,
+        document.body
+      )}
+
+      {/* MODAL KONFIRMASI AKHIR CABUT DOKUMEN (STYLE SUPERADMIN) */}
+      {mounted && selectedRevokeDoc && showRevokeConfirmModal && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setShowRevokeConfirmModal(false);
+          }}
+        >
+          <div
+            className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FCEBEC] text-[#D92020]">
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-montserrat text-base font-bold text-[#262626]">
+                  Konfirmasi Cabut Dokumen?
+                </h3>
+                <p className="mt-1.5 text-xs leading-5 text-[#7F8C8D]">
+                  Apakah Anda yakin ingin mencabut dokumen{' '}
+                  <span className="font-semibold text-[#262626]">"{selectedRevokeDoc.name}"</span>? Status dokumen akan berubah menjadi{' '}
+                  <span className="font-semibold text-[#D92020]">Dicabut</span> dan dinyatakan tidak lagi berlaku.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-xs">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-[#7F8C8D]">
+                Alasan Pencabutan
+              </span>
+              <p className="mt-1 break-words leading-5 text-[#262626]">
+                {revokeReason.trim()}
+              </p>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:justify-end sm:gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowRevokeConfirmModal(false)}
+                className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/20 sm:w-auto"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmRevoke}
+                className="w-full rounded-lg bg-[#D92020] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#B51A1A] focus:outline-none focus:ring-2 focus:ring-[#D92020]/30 sm:w-auto"
+              >
+                Ya, Cabut Dokumen
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </AdminLayout>
   );

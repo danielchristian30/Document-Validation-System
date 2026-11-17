@@ -169,10 +169,10 @@ export default function AdminDashboard({ user: pageUser }) {
 
     return (
         <AdminLayout>
-            <Head title="Dashboard Admin - SIVALDEN" />
+            <Head title="Dashboard Admin" />
 
             <PageHeader
-                title="Dashboard Admin"
+                title={`Dashboard Admin ${bidang}`}
                 description={`Pantau dokumen, aktivitas pegawai, dan status keabsahan dokumen pada ${bidang}.`}
             />
 
@@ -185,7 +185,7 @@ export default function AdminDashboard({ user: pageUser }) {
                         </span>
                         <div className="min-w-0">
                             <p className="text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
-                                Ruang Lingkup Pengelolaan
+                                Ruang Lingkup Bidang
                             </p>
                             <p className="mt-1 truncate font-montserrat text-sm font-bold text-[#262626]">{bidang}</p>
                         </div>
@@ -196,7 +196,7 @@ export default function AdminDashboard({ user: pageUser }) {
             {/* Statistik khusus bidang */}
             <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                 <StatCard label="Total Dokumen" value="248" detail={`Dokumen pada bidang ${bidang}`} icon="document" tone="maroon" />
-                <StatCard label="Dokumen Valid" value="232" detail="Dokumen sah dan berlaku" icon="check" tone="green" />
+                <StatCard label="Dokumen Valid" value="232" detail="Sudah ditanda tangani" icon="check" tone="green" />
                 <div className="col-span-2 lg:col-span-1">
                     <StatCard label="Dokumen Dicabut" value="16" detail="Tidak lagi berlaku" icon="shield" tone="red" />
                 </div>
@@ -289,7 +289,7 @@ export default function AdminDashboard({ user: pageUser }) {
                                     <p className="text-xs font-semibold text-[#262626]">{activity.title}</p>
                                     <p className="mt-1 text-[10px] leading-4 text-[#7F8C8D]">{activity.description}</p>
                                     <p className="mt-1 text-[10px] text-[#9CA3AF]">
-                                        {activity.actor} · {activity.time}
+                                        {activity.actor} | {activity.time}
                                     </p>
                                 </div>
                             </div>

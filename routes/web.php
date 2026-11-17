@@ -77,4 +77,12 @@ Route::get('/validasi', function () {
     return Inertia::render('Validation/Index');
 })->name('validasi');
 
+// Route Pengujian Halaman Error (Hanya aktif saat local / APP_DEBUG=true)
+if (app()->isLocal() || config('app.debug')) {
+    Route::get('/test-error/{code}', function (int $code) {
+        abort_unless(in_array($code, [401, 403, 404, 419, 429, 500, 501, 503], true), 404);
+        abort($code);
+    })->whereNumber('code')->name('test.error');
+}
+
 require __DIR__.'/auth.php';
