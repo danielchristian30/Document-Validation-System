@@ -1,43 +1,65 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Head, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Icon, PageHeader } from '@/Components/AdminUI';
 import CreateEditModal from './CreateEdit';
 
+const isEmployeeActive = (employee) =>
+    employee?.is_active === 1 || employee?.is_active === true;
+
+const normalizeEmployee = (employee, defaultBidang) => ({
+    ...employee,
+    username:
+        employee?.username ||
+        (employee?.email ? employee.email.split('@')[0] : '-'),
+    bidang: employee?.bidang || defaultBidang,
+    is_active:
+        employee?.is_active !== undefined
+            ? isEmployeeActive(employee)
+            : employee?.status === 'Aktif',
+});
+
 const createSeedEmployees = (bidang) => [
     {
         name: 'Ni Made Puspita',
-        email: 'made.puspita@denpasarkota.go.id',
-        status: 'Aktif',
+        username: 'made.puspita',
+        email: 'made.puspita@denpasarkota.com',
+        is_active: true,
         bidang,
     },
     {
         name: 'I Putu Aditya',
-        email: 'putu.aditya@denpasarkota.go.id',
-        status: 'Aktif',
+        username: 'putu.aditya',
+        email: 'putu.aditya@denpasarkota.com',
+        is_active: true,
         bidang,
     },
     {
         name: 'Ni Luh Sari',
-        email: 'luh.sari@denpasarkota.go.id',
-        status: 'Aktif',
+        username: 'luh.sari',
+        email: 'luh.sari@denpasarkota.com',
+        is_active: true,
         bidang,
     },
     {
         name: 'I Made Wira',
-        email: 'made.wira@denpasarkota.go.id',
-        status: 'Nonaktif',
+        username: 'made.wira',
+        email: 'made.wira@denpasarkota.com',
+        is_active: false,
         bidang,
     },
     {
         name: 'Komang Pradnya',
-        email: 'komang.pradnya@denpasarkota.go.id',
-        status: 'Aktif',
+        username: 'komang.pradnya',
+        email: 'komang.pradnya@denpasarkota.com',
+        is_active: true,
         bidang,
     },
 ];
 
-const getEmployeeKey = (employee) => employee?.uuid || employee?.email;
+const getEmployeeKey = (employee) =>
+    employee?.id || employee?.uuid || employee?.email;
 
 function ThreeDotsIcon() {
     return (
@@ -64,7 +86,11 @@ function EmployeeAvatar({ name, size = 'normal' }) {
     return (
         <div
             className={`flex shrink-0 items-center justify-center rounded-full bg-[#8B0F14] font-montserrat font-bold text-white ${
-                size === 'small' ? 'h-9 w-9 text-xs' : 'h-10 w-10 text-sm'
+                size === 'small'
+                    ? 'h-9 w-9 text-xs'
+                    : size === 'modal'
+                      ? 'h-11 w-11 text-base shadow-sm'
+                      : 'h-10 w-10 text-sm'
             }`}
         >
             {initials}
@@ -72,17 +98,23 @@ function EmployeeAvatar({ name, size = 'normal' }) {
     );
 }
 
-function EmployeeStatus({ status }) {
-    const isActive = status === 'Aktif';
+function EmployeeStatus({ isActive }) {
+    const active = isActive === 1 || isActive === true;
 
     return (
         <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                isActive ? 'bg-[#1E8E3E]/10 text-[#1E8E3E]' : 'bg-[#D92020]/10 text-[#D92020]'
+                active
+                    ? 'bg-[#1E8E3E]/10 text-[#1E8E3E]'
+                    : 'bg-[#D92020]/10 text-[#D92020]'
             }`}
         >
-            <span className={`h-1.5 w-1.5 rounded-full ${isActive ? 'bg-[#1E8E3E]' : 'bg-[#D92020]'}`} />
-            {status}
+            <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                    active ? 'bg-[#1E8E3E]' : 'bg-[#D92020]'
+                }`}
+            />
+            {active ? 'Aktif' : 'Nonaktif'}
         </span>
     );
 }
@@ -121,11 +153,25 @@ function ActionButton({ employee, onClick }) {
     );
 }
 
-export default function EmployeesIndex() {
-    const { auth } = usePage().props;
+export default function EmployeesIndex({ employees: initialEmployees = null }) {
+    const { auth, flash } = usePage().props;
     const bidang = auth?.user?.bidang || auth?.user?.division || 'Bidang Statistik';
 
-    const [employees, setEmployees] = useState(() => createSeedEmployees(bidang));
+    const [employees, setEmployees] = useState(() => {
+        if (Array.isArray(initialEmployees)) {
+            return initialEmployees.map((emp) => normalizeEmployee(emp, bidang));
+        }
+        return createSeedEmployees(bidang);
+    });
+
+    useEffect(() => {
+        if (Array.isArray(initialEmployees)) {
+            setEmployees(initialEmployees.map((emp) => normalizeEmployee(emp, bidang)));
+        }
+    }, [initialEmployees, bidang]);
+
+    const [mounted, setMounted] = useState(false);
+    const [toast, setToast] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTab, setActiveTab] = useState('active');
     const [currentPage, setCurrentPage] = useState(1);
@@ -137,10 +183,34 @@ export default function EmployeesIndex() {
     const [showFormModal, setShowFormModal] = useState(false);
     const [showDetailModal, setShowDetailModal] = useState(false);
     const [showStatusModal, setShowStatusModal] = useState(false);
-    const [notice, setNotice] = useState('');
 
-    const activeEmployees = employees.filter((employee) => employee.status === 'Aktif');
-    const inactiveEmployees = employees.filter((employee) => employee.status === 'Nonaktif');
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
+    useEffect(() => {
+        const message = flash?.error || flash?.success;
+        if (!message) return;
+
+        setToast({
+            id: Date.now(),
+            type: flash?.error ? 'error' : 'success',
+            message,
+        });
+    }, [flash?.error, flash?.success]);
+
+    useEffect(() => {
+        if (!toast || toast.type === 'loading') return;
+
+        const timer = window.setTimeout(() => {
+            setToast(null);
+        }, 4500);
+
+        return () => window.clearTimeout(timer);
+    }, [toast]);
+
+    const activeEmployees = employees.filter((employee) => isEmployeeActive(employee));
+    const inactiveEmployees = employees.filter((employee) => !isEmployeeActive(employee));
     const currentEmployees = activeTab === 'active' ? activeEmployees : inactiveEmployees;
 
     const filteredEmployees = useMemo(() => {
@@ -149,7 +219,7 @@ export default function EmployeesIndex() {
         return currentEmployees.filter((employee) => {
             if (!keyword) return true;
 
-            return [employee.name, employee.email, employee.bidang]
+            return [employee.name, employee.username, employee.email, employee.bidang]
                 .filter(Boolean)
                 .some((value) => String(value).toLowerCase().includes(keyword));
         });
@@ -221,17 +291,28 @@ export default function EmployeesIndex() {
                         : employee
                 )
             );
-            setNotice('Data pegawai diperbarui pada tampilan demo.');
+            setToast({
+                id: Date.now(),
+                type: 'success',
+                message: `Data pegawai "${formData.name}" berhasil diperbarui.`,
+            });
         } else {
             const newEmployee = {
-                uuid: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+                uuid:
+                    typeof crypto !== 'undefined' && crypto.randomUUID
+                        ? crypto.randomUUID()
+                        : `${Date.now()}-${Math.random()}`,
                 ...formData,
-                status: 'Aktif',
+                is_active: true,
                 bidang,
             };
 
             setEmployees((previous) => [newEmployee, ...previous]);
-            setNotice('Pegawai ditambahkan pada tampilan demo.');
+            setToast({
+                id: Date.now(),
+                type: 'success',
+                message: `Pegawai baru "${formData.name}" berhasil ditambahkan.`,
+            });
             setActiveTab('active');
         }
 
@@ -243,19 +324,21 @@ export default function EmployeesIndex() {
         if (!selectedEmployee) return;
 
         const targetKey = getEmployeeKey(selectedEmployee);
-        const nextStatus = selectedEmployee.status === 'Aktif' ? 'Nonaktif' : 'Aktif';
+        const nextIsActive = !isEmployeeActive(selectedEmployee);
         setEmployees((previous) =>
             previous.map((employee) =>
                 getEmployeeKey(employee) === targetKey
-                    ? { ...employee, status: nextStatus }
+                    ? { ...employee, is_active: nextIsActive }
                     : employee
             )
         );
-        setNotice(
-            nextStatus === 'Nonaktif'
-                ? 'Status pegawai berhasil diubah menjadi nonaktif pada tampilan demo.'
-                : 'Status pegawai berhasil diaktifkan kembali pada tampilan demo.'
-        );
+        setToast({
+            id: Date.now(),
+            type: 'success',
+            message: !nextIsActive
+                ? `Akun pegawai "${selectedEmployee.name}" berhasil dinonaktifkan.`
+                : `Akun pegawai "${selectedEmployee.name}" berhasil diaktifkan kembali.`,
+        });
         setShowStatusModal(false);
         setSelectedEmployee(null);
     };
@@ -268,30 +351,89 @@ export default function EmployeesIndex() {
                 onClick={closeDropdown}
                 className="min-h-full w-full min-w-0 space-y-5 sm:space-y-6"
             >
+                {/* TOAST NOTIFICATION SYSTEM (PORTAL) */}
+                {mounted && toast && createPortal(
+                    <>
+                        <style>{`
+                            @keyframes sivalden-toast-progress { from { width: 100%; } to { width: 0%; } }
+                            @keyframes sivalden-toast-loading { from { transform: translateX(-110%); } to { transform: translateX(280%); } }
+                        `}</style>
+                        <div
+                            key={toast.id}
+                            role={toast.type === 'error' ? 'alert' : 'status'}
+                            aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+                            className={`fixed left-1/2 top-4 z-[10000] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 overflow-hidden rounded-lg border border-[#E5E7EB] border-l-4 bg-white shadow-md ${
+                                toast.type === 'error'
+                                    ? 'border-l-[#D92020]'
+                                    : toast.type === 'loading'
+                                      ? 'border-l-[#8B0F14]'
+                                      : 'border-l-[#1E8E3E]'
+                            }`}
+                        >
+                            <div className="flex items-center gap-2.5 px-3.5 py-3">
+                                <div className={`shrink-0 ${
+                                    toast.type === 'error'
+                                        ? 'text-[#D92020]'
+                                        : toast.type === 'loading'
+                                          ? 'text-[#8B0F14]'
+                                          : 'text-[#1E8E3E]'
+                                }`}>
+                                    {toast.type === 'loading' ? (
+                                        <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <circle className="opacity-25" cx="12" cy="12" r="9" strokeWidth="3" />
+                                            <path className="opacity-75" strokeLinecap="round" strokeWidth="3" d="M21 12a9 9 0 00-9-9" />
+                                        </svg>
+                                    ) : toast.type === 'error' ? (
+                                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                    ) : (
+                                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    )}
+                                </div>
+                                <div className="min-w-0 flex-1 text-sm leading-snug text-[#262626]">
+                                    <span className="mr-1.5 font-semibold">
+                                        {toast.type === 'error'
+                                            ? 'Gagal.'
+                                            : toast.type === 'loading'
+                                              ? 'Memproses.'
+                                              : 'Berhasil.'}
+                                    </span>
+                                    <span className="break-words text-[#525252]">{toast.message}</span>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => setToast(null)}
+                                    aria-label="Tutup notifikasi"
+                                    className="shrink-0 rounded p-1 text-[#9CA3AF] hover:bg-[#F3F4F6] hover:text-[#262626]"
+                                >
+                                    <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div className="h-0.5 w-full overflow-hidden bg-[#F3F4F6]">
+                                {toast.type === 'loading' ? (
+                                    <div className="h-full w-2/5 bg-[#8B0F14]" style={{ animation: 'sivalden-toast-loading 1.2s ease-in-out infinite' }} />
+                                ) : (
+                                    <div
+                                        className={`h-full ${toast.type === 'error' ? 'bg-[#D92020]' : 'bg-[#1E8E3E]'}`}
+                                        style={{ animation: 'sivalden-toast-progress 4500ms linear forwards' }}
+                                    />
+                                )}
+                            </div>
+                        </div>
+                    </>,
+                    document.body
+                )}
+
                 {/* PAGE HEADER */}
                 <PageHeader
                     title="Manajemen Pegawai"
                     description={`Kelola akun pegawai yang berada dalam ${bidang}, pantau status akses, dan perbarui informasi pegawai.`}
                 />
-
-                {/* NOTICE */}
-                {notice && (
-                    <div
-                        role="status"
-                        className="flex items-center gap-2.5 rounded-lg border border-[#E5E7EB] border-l-4 border-l-[#1E8E3E] bg-white px-4 py-3 text-xs text-[#525252] shadow-sm"
-                    >
-                        <Icon name="check" size={15} className="shrink-0 text-[#1E8E3E]" />
-                        <span className="min-w-0 flex-1">{notice}</span>
-                        <button
-                            type="button"
-                            aria-label="Tutup notifikasi"
-                            onClick={() => setNotice('')}
-                            className="rounded p-1 text-[#9CA3AF] transition hover:bg-[#F3F4F6] hover:text-[#262626]"
-                        >
-                            <Icon name="x" size={14} />
-                        </button>
-                    </div>
-                )}
 
                 {/* STATISTIC CARDS */}
                 <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
@@ -362,7 +504,7 @@ export default function EmployeesIndex() {
                                     type="text"
                                     value={searchQuery}
                                     onChange={(event) => setSearchQuery(event.target.value)}
-                                    placeholder="Cari nama, email ..."
+                                    placeholder="Cari nama, username, email..."
                                     className="w-full rounded-[8px] border border-[#E5E7EB] bg-[#F5F5F5] py-2 pl-9 pr-3 text-xs text-[#262626] outline-none transition focus:border-[#8B0F14] focus:bg-white focus:ring-1 focus:ring-[#8B0F14]"
                                 />
                                 <svg className="absolute left-3 top-2.5 h-4 w-4 text-[#7F8C8D]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -397,6 +539,9 @@ export default function EmployeesIndex() {
                                                     <p className="break-words font-montserrat text-sm font-bold text-[#262626]">
                                                         {employee.name}
                                                     </p>
+                                                    <p className="mt-0.5 font-mono text-[11px] text-[#525252]">
+                                                        @{employee.username}
+                                                    </p>
                                                     <p className="mt-0.5 break-all text-[11px] text-[#7F8C8D]">
                                                         {employee.email}
                                                     </p>
@@ -416,8 +561,16 @@ export default function EmployeesIndex() {
 
                                         <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[#F9FAFB] p-3 text-xs">
                                             <div className="min-w-0">
+                                                <dt className="text-[10px] text-[#7F8C8D]">Username</dt>
+                                                <dd className="mt-1 truncate font-mono text-[11px] font-semibold text-[#262626]">
+                                                    {employee.username}
+                                                </dd>
+                                            </div>
+                                            <div className="min-w-0">
                                                 <dt className="text-[10px] text-[#7F8C8D]">Status</dt>
-                                                <dd className="mt-1"><EmployeeStatus status={employee.status} /></dd>
+                                                <dd className="mt-1">
+                                                    <EmployeeStatus isActive={employee.is_active} />
+                                                </dd>
                                             </div>
                                         </dl>
                                     </article>
@@ -433,10 +586,12 @@ export default function EmployeesIndex() {
 
                     {/* DESKTOP / TABLET TABLE */}
                     <div className="hidden overflow-x-auto md:block">
-                        <table className="w-full min-w-[760px] text-left text-xs font-dmsans">
+                        <table className="w-full min-w-[820px] text-left text-xs font-dmsans">
                             <thead className="bg-[#F5F5F5] font-montserrat text-[11px] font-bold uppercase tracking-wider text-[#7F8C8D]">
                                 <tr>
                                     <th className="px-6 py-3.5">Nama Pegawai</th>
+                                    <th className="px-6 py-3.5">Username</th>
+                                    <th className="px-6 py-3.5">Email</th>
                                     <th className="px-6 py-3.5">Bidang</th>
                                     <th className="px-6 py-3.5">Status</th>
                                     <th className="px-6 py-3.5 text-right">Aksi</th>
@@ -451,18 +606,25 @@ export default function EmployeesIndex() {
                                                 <td className="px-6 py-4">
                                                     <div className="flex items-center gap-3">
                                                         <EmployeeAvatar name={employee.name} size="small" />
-                                                        <div className="min-w-0">
-                                                            <p className="font-montserrat font-bold text-[#262626]">{employee.name}</p>
-                                                            <p className="mt-0.5 text-[11px] text-[#7F8C8D]">{employee.email}</p>
-                                                        </div>
+                                                        <p className="font-montserrat font-bold text-[#262626]">
+                                                            {employee.name}
+                                                        </p>
                                                     </div>
+                                                </td>
+                                                <td className="px-6 py-4 font-mono text-xs font-medium text-[#262626]">
+                                                    {employee.username}
+                                                </td>
+                                                <td className="px-6 py-4 text-[#525252]">
+                                                    {employee.email}
                                                 </td>
                                                 <td className="px-6 py-4">
                                                     <span className="inline-flex max-w-[180px] rounded-md bg-[#F5F5F5] px-2.5 py-1 text-[10px] font-medium uppercase text-[#262626]">
                                                         {employee.bidang || bidang}
                                                     </span>
                                                 </td>
-                                                <td className="px-6 py-4"><EmployeeStatus status={employee.status} /></td>
+                                                <td className="px-6 py-4">
+                                                    <EmployeeStatus isActive={employee.is_active} />
+                                                </td>
                                                 <td className="px-6 py-4 text-right">
                                                     <div className="flex justify-end">
                                                         <ActionButton
@@ -476,7 +638,7 @@ export default function EmployeesIndex() {
                                     })
                                 ) : (
                                     <tr>
-                                        <td colSpan={4} className="py-12 text-center">
+                                        <td colSpan={6} className="py-12 text-center">
                                             <p className="text-sm font-semibold text-[#262626]">Tidak ada data pegawai ditemukan.</p>
                                             <p className="mt-1 text-xs text-[#7F8C8D]">Coba ubah kata kunci atau tab yang dipilih.</p>
                                         </td>
@@ -569,7 +731,7 @@ export default function EmployeesIndex() {
                                         Edit Pegawai
                                     </button>
                                     <hr className="my-1 border-[#E5E7EB]" />
-                                    {employee.status === 'Aktif' ? (
+                                    {isEmployeeActive(employee) ? (
                                         <button
                                             type="button"
                                             onClick={() => openStatusModal(employee)}
@@ -608,99 +770,137 @@ export default function EmployeesIndex() {
                 onSave={handleSaveEmployee}
             />
 
-            {/* EMPLOYEE DETAIL MODAL */}
-            {showDetailModal && selectedEmployee && (
+            {/* MODAL DETAIL PROFIL PEGAWAI (STYLE SUPERADMIN) */}
+            {mounted && showDetailModal && selectedEmployee && createPortal(
                 <div
-                    className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/40 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+                    className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4"
                     onMouseDown={(event) => {
                         if (event.target === event.currentTarget) setShowDetailModal(false);
                     }}
                 >
-                    <div className="my-auto w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+                    <div
+                        className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-6"
+                        onClick={(event) => event.stopPropagation()}
+                    >
                         <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-4">
-                            <div>
-                                <h2 className="font-montserrat text-lg font-bold text-[#262626]">Detail Pegawai</h2>
-                                <p className="mt-1 text-xs text-[#7F8C8D]">Informasi akun pegawai pada unit kerja Anda.</p>
+                            <div className="flex items-center gap-3.5">
+                                <EmployeeAvatar name={selectedEmployee.name} size="modal" />
+                                <div className="min-w-0">
+                                    <h3 className="break-words font-montserrat text-base font-bold text-[#262626]">
+                                        {selectedEmployee.name}
+                                    </h3>
+                                    <p className="break-all text-xs text-[#7F8C8D]">{selectedEmployee.email}</p>
+                                </div>
                             </div>
+
                             <button
                                 type="button"
                                 aria-label="Tutup detail"
                                 onClick={() => setShowDetailModal(false)}
-                                className="rounded-lg p-1 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626]"
+                                className="rounded-lg p-1.5 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/20"
                             >
-                                <Icon name="x" size={18} />
+                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
                             </button>
                         </div>
 
-                        <div className="flex flex-col items-center py-5 text-center">
-                            <EmployeeAvatar name={selectedEmployee.name} />
-                            <h3 className="mt-3 font-montserrat text-base font-bold text-[#262626]">{selectedEmployee.name}</h3>
-                            <p className="mt-1 break-all text-xs text-[#7F8C8D]">{selectedEmployee.email}</p>
-                            <div className="mt-3"><EmployeeStatus status={selectedEmployee.status} /></div>
-                        </div>
-
-                        <dl className="divide-y divide-[#E5E7EB] rounded-lg border border-[#E5E7EB]">
-                            <div className="flex items-start justify-between gap-4 px-3.5 py-3 text-xs">
-                                <dt className="shrink-0 text-[#7F8C8D]">Bidang</dt>
-                                <dd className="text-right font-semibold text-[#262626]">{selectedEmployee.bidang || bidang}</dd>
+                        <div className="mt-5 space-y-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-xs">
+                            <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                <span className="text-[#7F8C8D]">Nama Lengkap</span>
+                                <span className="font-semibold text-[#262626]">{selectedEmployee.name}</span>
                             </div>
-                        </dl>
+                            <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                <span className="text-[#7F8C8D]">Username</span>
+                                <span className="font-mono font-semibold text-[#262626]">{selectedEmployee.username}</span>
+                            </div>
+                            <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                <span className="text-[#7F8C8D]">Email</span>
+                                <span className="break-all font-medium text-[#262626] sm:text-right">{selectedEmployee.email}</span>
+                            </div>
+                            <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                <span className="text-[#7F8C8D]">Role (Peran)</span>
+                                <span className="font-bold uppercase text-[#8B0F14]">Pegawai</span>
+                            </div>
+                            <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                <span className="text-[#7F8C8D]">Bidang</span>
+                                <span className="font-semibold uppercase text-[#262626]">{selectedEmployee.bidang || bidang}</span>
+                            </div>
+                            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                                <span className="text-[#7F8C8D]">Status Akun</span>
+                                <span className={`font-bold ${isEmployeeActive(selectedEmployee) ? 'text-[#1E8E3E]' : 'text-[#D92020]'}`}>
+                                    {isEmployeeActive(selectedEmployee) ? 'Aktif' : 'Nonaktif'}
+                                </span>
+                            </div>
+                        </div>
 
                         <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">
                             <button
                                 type="button"
                                 onClick={() => setShowDetailModal(false)}
-                                className="rounded-lg bg-[#8B0F14] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#6B0A0F]"
+                                className="w-full rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#6B0A0F] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/30 sm:w-auto"
                             >
                                 Tutup
                             </button>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
 
-            {/* ACTIVATE / DEACTIVATE CONFIRMATION MODAL */}
-            {showStatusModal && selectedEmployee && (
+            {/* MODAL KONFIRMASI NONAKTIFKAN / AKTIFKAN PEGAWAI (STYLE SUPERADMIN) */}
+            {mounted && showStatusModal && selectedEmployee && createPortal(
                 <div
-                    className="fixed inset-0 z-[300] flex items-start justify-center overflow-y-auto bg-black/40 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+                    className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4"
                     onMouseDown={(event) => {
                         if (event.target === event.currentTarget) setShowStatusModal(false);
                     }}
                 >
-                    <div className="my-auto w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FDECEC] text-[#D92020]">
-                            <Icon name={selectedEmployee.status === 'Aktif' ? 'alert' : 'check'} size={20} />
+                    <div
+                        className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-6"
+                        onClick={(event) => event.stopPropagation()}
+                    >
+                        <div className="flex items-start gap-3.5">
+                            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${isEmployeeActive(selectedEmployee) ? 'bg-[#FCEBEC] text-[#D92020]' : 'bg-[#E6F4EA] text-[#1E8E3E]'}`}>
+                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                </svg>
+                            </div>
+                            <div className="min-w-0">
+                                <h3 className="font-montserrat text-base font-bold text-[#262626]">
+                                    {isEmployeeActive(selectedEmployee) ? 'Nonaktifkan Akun Pegawai?' : 'Aktifkan Kembali Akun?'}
+                                </h3>
+                                <p className="mt-1.5 text-xs leading-5 text-[#7F8C8D]">
+                                    {isEmployeeActive(selectedEmployee)
+                                        ? `Akun ${selectedEmployee.name} akan dinonaktifkan. Pegawai tidak akan dapat mengakses sistem SIVALDEN.`
+                                        : `Akun ${selectedEmployee.name} akan diaktifkan kembali dan dapat mengakses sistem.`}
+                                </p>
+                            </div>
                         </div>
-                        <h2 className="mt-4 font-montserrat text-lg font-bold text-[#262626]">
-                            {selectedEmployee.status === 'Aktif' ? 'Nonaktifkan Pegawai?' : 'Aktifkan Kembali Pegawai?'}
-                        </h2>
-                        <p className="mt-2 text-xs leading-5 text-[#7F8C8D]">
-                            {selectedEmployee.status === 'Aktif'
-                                ? `Akun ${selectedEmployee.name} akan ditandai nonaktif pada tampilan demo.`
-                                : `Akun ${selectedEmployee.name} akan ditandai aktif kembali pada tampilan demo.`}
-                        </p>
-                        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+
+                        <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:justify-end sm:gap-2.5">
                             <button
                                 type="button"
                                 onClick={() => setShowStatusModal(false)}
-                                className="rounded-lg border border-[#E5E7EB] px-4 py-2.5 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5]"
+                                className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/20 sm:w-auto"
                             >
                                 Batal
                             </button>
                             <button
                                 type="button"
                                 onClick={handleConfirmStatus}
-                                className={`rounded-lg px-4 py-2.5 text-xs font-semibold text-white transition ${
-                                    selectedEmployee.status === 'Aktif'
-                                        ? 'bg-[#D92020] hover:bg-[#B91C1C]'
-                                        : 'bg-[#1E8E3E] hover:bg-[#166534]'
+                                className={`w-full rounded-lg px-4 py-2.5 text-xs font-semibold text-white transition focus:outline-none sm:w-auto ${
+                                    isEmployeeActive(selectedEmployee)
+                                        ? 'bg-[#D92020] hover:bg-[#B51A1A] focus:ring-2 focus:ring-[#D92020]/30'
+                                        : 'bg-[#1E8E3E] hover:bg-[#166E2E] focus:ring-2 focus:ring-[#1E8E3E]/30'
                                 }`}
                             >
-                                {selectedEmployee.status === 'Aktif' ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'}
+                                {isEmployeeActive(selectedEmployee) ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'}
                             </button>
                         </div>
                     </div>
-                </div>
+                </div>,
+                document.body
             )}
         </AdminLayout>
     );

@@ -11,7 +11,7 @@ function Brand({ compact = false }) {
             </div>
             <div className="min-w-0">
                 <h2 className="truncate font-montserrat text-lg font-extrabold tracking-tight">SIVALDEN</h2>
-                {!compact && <p className="text-[10px] text-white/70">Pemkot Denpasar</p>}
+                {!compact && <p className="text-[10px] text-white/70">Pemerintah Kota Denpasar</p>}
             </div>
         </div>
     );
@@ -99,7 +99,7 @@ function ProfileActions({ user, onNavigate, mobile = false }) {
                         {(user?.username || user?.name || user?.email || 'A').charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
-                        <p className="truncate text-xs font-bold uppercase text-white">{user?.username || user?.name || 'Admin Bidang'}</p>
+                        <p className="truncate text-xs font-bold text-white">{user?.username}</p>
                         <p className="truncate text-[10px] text-white/70">{user?.email || 'admin@denpasarkota.go.id'}</p>
                     </div>
                 </div>
@@ -194,7 +194,7 @@ export default function AdminLayout({ children }) {
                         {isProfileOpen && (
                             <div className="absolute bottom-full left-4 right-4 z-50 mb-2 overflow-hidden rounded-[8px] border border-[#E5E7EB] bg-white shadow-xl">
                                 <div className="border-b border-[#E5E7EB] px-4 py-2.5">
-                                    <p className="truncate text-xs font-bold uppercase text-[#262626]">{adminUser.name}</p>
+                                    <p className="truncate text-xs font-bold text-[#262626]">{adminUser.name}</p>
                                     <p className="truncate text-[10px] text-[#7F8C8D]">{adminUser.email}</p>
                                 </div>
                                 <ProfileActions user={authUser || adminUser} onNavigate={() => setIsProfileOpen(false)} />
@@ -212,7 +212,11 @@ export default function AdminLayout({ children }) {
                                     {avatar}
                                 </div>
                                 <div className="min-w-0">
+<<<<<<< HEAD
                                     <p className="truncate text-xs font-bold uppercase text-white">{adminUser.name}</p>
+=======
+                                    <p className="truncate text-xs font-bold text-white">{adminUser.name}</p>
+>>>>>>> origin/feature/admin-ui
                                     <p className="truncate text-[10px] text-white/70">{adminUser.email}</p>
                                 </div>
                             </div>

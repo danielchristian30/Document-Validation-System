@@ -243,7 +243,11 @@ export default function UsersIndex({
     const filteredUsers = currentList.filter(
         (u) =>
             u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+<<<<<<< HEAD
             u.username && u.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+=======
+            (u.username && u.username.toLowerCase().includes(searchQuery.toLowerCase())) ||
+>>>>>>> origin/feature/admin-ui
             u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
             u.role.toLowerCase().includes(searchQuery.toLowerCase()) ||
             (u.bidang && u.bidang.toLowerCase().includes(searchQuery.toLowerCase()))

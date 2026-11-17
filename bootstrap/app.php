@@ -1,10 +1,13 @@
 <?php
 
 use App\Http\Middleware\EnsureAuthorizedSuperadmin;
+use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use App\Http\Middleware\RoleMiddleware;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -24,8 +27,27 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'superadmin.whitelist' => EnsureAuthorizedSuperadmin::class,
         ]);
-        
     })
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
+            $status = $response->getStatusCode();
+
+            $handledStatuses = config('app.debug')
+                ? [401, 403, 404, 419, 429]
+                : [401, 403, 404, 419, 429, 500, 501, 503];
+
+            if (in_array($status, $handledStatuses, true)) {
+                try {
+                    return Inertia::render('Error', [
+                        'status' => $status,
+                    ])
+                        ->toResponse($request)
+                        ->setStatusCode($status);
+                } catch (Throwable) {
+                    return $response;
+                }
+            }
+
+            return $response;
+        });
     })->create();

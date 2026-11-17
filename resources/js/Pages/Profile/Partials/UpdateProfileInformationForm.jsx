@@ -11,6 +11,7 @@ export default function UpdateProfileInformation({
     const user = usePage().props.auth.user;
 
     const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
+        username: user.username,
         name: user.name,
         email: user.email,
     });
@@ -52,6 +53,23 @@ export default function UpdateProfileInformation({
             </header>
 
             <form onSubmit={submit} className="mt-5 space-y-4">
+                <div>
+                    <label htmlFor="name" className="block text-xs font-semibold text-[#262626]">
+                        Username <span className="text-[#D92020]">*</span>
+                    </label>
+                    <input
+                        id="name"
+                        type="text"
+                        className="mt-1.5 block w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14] disabled:cursor-not-allowed disabled:bg-[#F5F5F5] disabled:text-[#7F8C8D]"
+                        value={data.username}
+                        onChange={(e) => setData('name', e.target.value)}
+                        required
+                        autoFocus={!isSuperAdmin}
+                        autoComplete="name"
+                        disabled={isSuperAdmin}
+                    />
+                    <InputError className="mt-1.5 text-[11px] text-[#D92020]" message={errors.name} />
+                </div>
                 <div>
                     <label htmlFor="name" className="block text-xs font-semibold text-[#262626]">
                         Nama Lengkap <span className="text-[#D92020]">*</span>
