@@ -137,7 +137,7 @@ export default function AdminLayout({ children }) {
     const [isProfileOpen, setIsProfileOpen] = useState(false);
 
     const adminUser = {
-        name: authUser?.username || authUser?.name || 'Admin Bidang',
+        name: authUser?.name || 'Admin Bidang',
         email: authUser?.email || 'admin@denpasarkota.go.id',
         bidang: authUser?.bidang?.name || authUser?.bidang || authUser?.division?.name || authUser?.division || 'Bidang Statistik',
         shortBidang: authUser?.bidang?.name || authUser?.bidang || authUser?.division?.name || authUser?.division || 'Bidang Statistik',
@@ -213,7 +213,7 @@ export default function AdminLayout({ children }) {
                                 </div>
                                 <div className="min-w-0">
                                     <p className="truncate text-xs font-bold uppercase text-white">{adminUser.name}</p>
-                                    <p className="truncate text-[10px] text-white/70">{adminUser.shortBidang}</p>
+                                    <p className="truncate text-[10px] text-white/70">{adminUser.email}</p>
                                 </div>
                             </div>
                             <svg className={`h-4 w-4 shrink-0 text-white/80 transition-transform duration-300 ${isProfileOpen ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">

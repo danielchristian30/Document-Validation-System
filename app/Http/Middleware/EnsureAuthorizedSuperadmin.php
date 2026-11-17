@@ -39,7 +39,7 @@ class EnsureAuthorizedSuperadmin
                 abort_unless(
                     $user->isAuthorizedSuperadmin(),
                     403,
-                    'Akses ditolak: Akun superadmin tidak terdaftar dalam whitelist.'
+                    'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
                 );
             }
         }

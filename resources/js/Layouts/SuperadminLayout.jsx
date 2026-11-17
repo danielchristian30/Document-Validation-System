@@ -89,7 +89,7 @@ function ProfileActions({ user, onNavigate, mobile = false }) {
                     </div>
                     <div className="min-w-0">
                         <p className="truncate text-xs font-bold uppercase text-white">{user?.username || 'Super Admin'}</p>
-                        <p className="truncate text-[10px] text-white/70">{user?.email || 'admin@denpasarkota.go.id'}</p>
+                        <p className="truncate text-[10px] text-white/70">{user?.email || 'superadmin@denpasarkota.go.id'}</p>
                     </div>
                 </div>
             )}
