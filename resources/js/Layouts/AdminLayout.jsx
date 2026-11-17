@@ -212,11 +212,7 @@ export default function AdminLayout({ children }) {
                                     {avatar}
                                 </div>
                                 <div className="min-w-0">
-<<<<<<< HEAD
-                                    <p className="truncate text-xs font-bold uppercase text-white">{adminUser.name}</p>
-=======
                                     <p className="truncate text-xs font-bold text-white">{adminUser.name}</p>
->>>>>>> origin/feature/admin-ui
                                     <p className="truncate text-[10px] text-white/70">{adminUser.email}</p>
                                 </div>
                             </div>

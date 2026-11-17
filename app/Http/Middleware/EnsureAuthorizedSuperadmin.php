@@ -36,9 +36,8 @@ class EnsureAuthorizedSuperadmin
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
-                abort_unless(
-                    $user->isAuthorizedSuperadmin(),
-                    403,
+                abort(
+                    403, 
                     'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
                 );
             }

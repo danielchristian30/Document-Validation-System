@@ -55,6 +55,8 @@ Route::middleware(['auth', 'role:superadmin','superadmin.whitelist'])->group(fun
 // Route Admin
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
+    
+    // Employee Management
     Route::get('/admin/employee-management', function () { return Inertia::render('Admin/EmployeeManagement/Index'); })->name('admin.employee-management.index');
     Route::get('/admin/document-recap', function () { return Inertia::render('Admin/DocumentRecap/Index'); })->name('admin.document-recap.index');
     Route::get('/admin/document-activity-log', function () { return Inertia::render('Admin/DocumentActivityLog/Index'); })->name('admin.document-activity-log.index');
@@ -79,9 +81,9 @@ Route::get('/validasi', function () {
 
 // Route Pengujian Halaman Error (Hanya aktif saat local / APP_DEBUG=true)
 if (app()->isLocal() || config('app.debug')) {
-    Route::get('/test-error/{code}', function (int $code) {
+    Route::get('/test-error/{code}', function (Request $request, int $code) {
         abort_unless(in_array($code, [401, 403, 404, 419, 429, 500, 501, 503], true), 404);
-        abort($code);
+        abort($code, (string) $request->query('message', ''));
     })->whereNumber('code')->name('test.error');
 }
 
