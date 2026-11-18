@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Icon, PageHeader } from '@/Components/AdminUI';
 import CreateEditModal from './CreateEdit';
@@ -19,44 +19,6 @@ const normalizeEmployee = (employee, defaultBidang) => ({
             ? isEmployeeActive(employee)
             : employee?.status === 'Aktif',
 });
-
-const createSeedEmployees = (bidang) => [
-    {
-        name: 'Ni Made Puspita',
-        username: 'made.puspita',
-        email: 'made.puspita@denpasarkota.com',
-        is_active: true,
-        bidang,
-    },
-    {
-        name: 'I Putu Aditya',
-        username: 'putu.aditya',
-        email: 'putu.aditya@denpasarkota.com',
-        is_active: true,
-        bidang,
-    },
-    {
-        name: 'Ni Luh Sari',
-        username: 'luh.sari',
-        email: 'luh.sari@denpasarkota.com',
-        is_active: true,
-        bidang,
-    },
-    {
-        name: 'I Made Wira',
-        username: 'made.wira',
-        email: 'made.wira@denpasarkota.com',
-        is_active: false,
-        bidang,
-    },
-    {
-        name: 'Komang Pradnya',
-        username: 'komang.pradnya',
-        email: 'komang.pradnya@denpasarkota.com',
-        is_active: true,
-        bidang,
-    },
-];
 
 const getEmployeeKey = (employee) =>
     employee?.id || employee?.uuid || employee?.email;
@@ -153,21 +115,16 @@ function ActionButton({ employee, onClick }) {
     );
 }
 
-export default function EmployeesIndex({ employees: initialEmployees = null }) {
+export default function EmployeesIndex({
+    employees: initialEmployees = [],
+    bidang: propBidang = null,
+}) {
     const { auth, flash } = usePage().props;
-    const bidang = auth?.user?.bidang || auth?.user?.division || 'Bidang Statistik';
+    const bidang = propBidang || auth?.user?.bidang || auth?.user?.division || 'Bidang Statistik';
 
-    const [employees, setEmployees] = useState(() => {
-        if (Array.isArray(initialEmployees)) {
-            return initialEmployees.map((emp) => normalizeEmployee(emp, bidang));
-        }
-        return createSeedEmployees(bidang);
-    });
-
-    useEffect(() => {
-        if (Array.isArray(initialEmployees)) {
-            setEmployees(initialEmployees.map((emp) => normalizeEmployee(emp, bidang)));
-        }
+    const employees = useMemo(() => {
+        if (!Array.isArray(initialEmployees)) return [];
+        return initialEmployees.map((emp) => normalizeEmployee(emp, bidang));
     }, [initialEmployees, bidang]);
 
     const [mounted, setMounted] = useState(false);
@@ -183,6 +140,7 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
     const [showFormModal, setShowFormModal] = useState(false);
     const [showDetailModal, setShowDetailModal] = useState(false);
     const [showStatusModal, setShowStatusModal] = useState(false);
+    const [statusProcessing, setStatusProcessing] = useState(false);
 
     useEffect(() => {
         setMounted(true);
@@ -234,6 +192,12 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
     }, [activeTab, searchQuery]);
 
     useEffect(() => {
+        if (currentPage > totalPages) {
+            setCurrentPage(totalPages);
+        }
+    }, [currentPage, totalPages]);
+
+    useEffect(() => {
         const handleScroll = () => setActiveDropdown(null);
         window.addEventListener('scroll', handleScroll, true);
         return () => window.removeEventListener('scroll', handleScroll, true);
@@ -281,66 +245,29 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
         closeDropdown();
     };
 
-    const handleSaveEmployee = (formData) => {
-        if (selectedEmployee) {
-            const targetKey = getEmployeeKey(selectedEmployee);
-            setEmployees((previous) =>
-                previous.map((employee) =>
-                    getEmployeeKey(employee) === targetKey
-                        ? { ...employee, ...formData }
-                        : employee
-                )
-            );
-            setToast({
-                id: Date.now(),
-                type: 'success',
-                message: `Data pegawai "${formData.name}" berhasil diperbarui.`,
-            });
-        } else {
-            const newEmployee = {
-                uuid:
-                    typeof crypto !== 'undefined' && crypto.randomUUID
-                        ? crypto.randomUUID()
-                        : `${Date.now()}-${Math.random()}`,
-                ...formData,
-                is_active: true,
-                bidang,
-            };
-
-            setEmployees((previous) => [newEmployee, ...previous]);
-            setToast({
-                id: Date.now(),
-                type: 'success',
-                message: `Pegawai baru "${formData.name}" berhasil ditambahkan.`,
-            });
+    const handleFormSuccess = (isCreated) => {
+        if (isCreated) {
             setActiveTab('active');
         }
-
         setShowFormModal(false);
         setSelectedEmployee(null);
     };
 
     const handleConfirmStatus = () => {
-        if (!selectedEmployee) return;
+        if (!selectedEmployee || statusProcessing) return;
 
-        const targetKey = getEmployeeKey(selectedEmployee);
-        const nextIsActive = !isEmployeeActive(selectedEmployee);
-        setEmployees((previous) =>
-            previous.map((employee) =>
-                getEmployeeKey(employee) === targetKey
-                    ? { ...employee, is_active: nextIsActive }
-                    : employee
-            )
+        router.delete(
+            route('admin.employee-management.destroy', selectedEmployee.id),
+            {
+                preserveScroll: true,
+                onStart: () => setStatusProcessing(true),
+                onFinish: () => setStatusProcessing(false),
+                onSuccess: () => {
+                    setShowStatusModal(false);
+                    setSelectedEmployee(null);
+                },
+            }
         );
-        setToast({
-            id: Date.now(),
-            type: 'success',
-            message: !nextIsActive
-                ? `Akun pegawai "${selectedEmployee.name}" berhasil dinonaktifkan.`
-                : `Akun pegawai "${selectedEmployee.name}" berhasil diaktifkan kembali.`,
-        });
-        setShowStatusModal(false);
-        setSelectedEmployee(null);
     };
 
     return (
@@ -432,7 +359,7 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
                 {/* PAGE HEADER */}
                 <PageHeader
                     title="Manajemen Pegawai"
-                    description={`Kelola akun pegawai yang berada dalam ${bidang}, pantau status akses, dan perbarui informasi pegawai.`}
+                    description={`Kelola akun pegawai yang berada dalam bidang ${bidang}, pantau status akses, dan perbarui informasi pegawai.`}
                 />
 
                 {/* STATISTIC CARDS */}
@@ -561,15 +488,23 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
 
                                         <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[#F9FAFB] p-3 text-xs">
                                             <div className="min-w-0">
-                                                <dt className="text-[10px] text-[#7F8C8D]">Username</dt>
-                                                <dd className="mt-1 truncate font-mono text-[11px] font-semibold text-[#262626]">
-                                                    {employee.username}
-                                                </dd>
-                                            </div>
-                                            <div className="min-w-0">
                                                 <dt className="text-[10px] text-[#7F8C8D]">Status</dt>
                                                 <dd className="mt-1">
                                                     <EmployeeStatus isActive={employee.is_active} />
+                                                </dd>
+                                            </div>
+                                            <div className="min-w-0">
+                                                <dt className="text-[10px] text-[#7F8C8D]">
+                                                    {activeTab === 'active' ? 'Waktu Dibuat' : 'Waktu Dinonaktifkan'}
+                                                </dt>
+                                                <dd className="mt-1 break-words font-mono text-[10px] leading-4 text-[#525252]">
+                                                    {activeTab === 'active'
+                                                        ? employee.created_at
+                                                            ? new Date(employee.created_at).toLocaleString('id-ID')
+                                                            : '-'
+                                                        : employee.deactivated_at
+                                                          ? new Date(employee.deactivated_at).toLocaleString('id-ID')
+                                                          : '-'}
                                                 </dd>
                                             </div>
                                         </dl>
@@ -590,10 +525,19 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
                             <thead className="bg-[#F5F5F5] font-montserrat text-[11px] font-bold uppercase tracking-wider text-[#7F8C8D]">
                                 <tr>
                                     <th className="px-6 py-3.5">Nama Pegawai</th>
-                                    <th className="px-6 py-3.5">Username</th>
                                     <th className="px-6 py-3.5">Email</th>
                                     <th className="px-6 py-3.5">Bidang</th>
-                                    <th className="px-6 py-3.5">Status</th>
+                                    {activeTab === 'active' ? (
+                                        <>
+                                            <th className="px-6 py-3.5">Waktu Dibuat</th>
+                                            <th className="px-6 py-3.5">Status</th>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <th className="px-6 py-3.5">Status</th>
+                                            <th className="px-6 py-3.5">Waktu Dinonaktifkan</th>
+                                        </>
+                                    )}
                                     <th className="px-6 py-3.5 text-right">Aksi</th>
                                 </tr>
                             </thead>
@@ -611,9 +555,6 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
                                                         </p>
                                                     </div>
                                                 </td>
-                                                <td className="px-6 py-4 font-mono text-xs font-medium text-[#262626]">
-                                                    {employee.username}
-                                                </td>
                                                 <td className="px-6 py-4 text-[#525252]">
                                                     {employee.email}
                                                 </td>
@@ -622,9 +563,29 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
                                                         {employee.bidang || bidang}
                                                     </span>
                                                 </td>
-                                                <td className="px-6 py-4">
-                                                    <EmployeeStatus isActive={employee.is_active} />
-                                                </td>
+                                                {activeTab === 'active' ? (
+                                                    <>
+                                                        <td className="whitespace-nowrap px-6 py-4 font-mono text-[11px] text-[#7F8C8D]">
+                                                            {employee.created_at
+                                                                ? new Date(employee.created_at).toLocaleString('id-ID')
+                                                                : '-'}
+                                                        </td>
+                                                        <td className="px-6 py-4">
+                                                            <EmployeeStatus isActive={employee.is_active} />
+                                                        </td>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <td className="px-6 py-4">
+                                                            <EmployeeStatus isActive={employee.is_active} />
+                                                        </td>
+                                                        <td className="whitespace-nowrap px-6 py-4 font-mono text-[11px] text-[#7F8C8D]">
+                                                            {employee.deactivated_at
+                                                                ? new Date(employee.deactivated_at).toLocaleString('id-ID')
+                                                                : '-'}
+                                                        </td>
+                                                    </>
+                                                )}
                                                 <td className="px-6 py-4 text-right">
                                                     <div className="flex justify-end">
                                                         <ActionButton
@@ -767,7 +728,7 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
                 onClose={() => setShowFormModal(false)}
                 employee={selectedEmployee}
                 bidang={bidang}
-                onSave={handleSaveEmployee}
+                onSuccess={handleFormSuccess}
             />
 
             {/* MODAL DETAIL PROFIL PEGAWAI (STYLE SUPERADMIN) */}
@@ -826,12 +787,26 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
                                 <span className="text-[#7F8C8D]">Bidang</span>
                                 <span className="font-semibold uppercase text-[#262626]">{selectedEmployee.bidang || bidang}</span>
                             </div>
-                            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Status Akun</span>
                                 <span className={`font-bold ${isEmployeeActive(selectedEmployee) ? 'text-[#1E8E3E]' : 'text-[#D92020]'}`}>
                                     {isEmployeeActive(selectedEmployee) ? 'Aktif' : 'Nonaktif'}
                                 </span>
                             </div>
+                            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                                <span className="text-[#7F8C8D]">Waktu Dibuat</span>
+                                <span className="font-mono text-[#262626]">
+                                    {selectedEmployee.created_at ? new Date(selectedEmployee.created_at).toLocaleString('id-ID') : '-'}
+                                </span>
+                            </div>
+                            {!isEmployeeActive(selectedEmployee) && selectedEmployee.deactivated_at && (
+                                <div className="flex flex-col gap-1 border-t border-[#E5E7EB] pt-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                    <span className="text-[#7F8C8D]">Dinonaktifkan Pada</span>
+                                    <span className="font-mono font-semibold text-[#D92020]">
+                                        {new Date(selectedEmployee.deactivated_at).toLocaleString('id-ID')}
+                                    </span>
+                                </div>
+                            )}
                         </div>
 
                         <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">
@@ -853,7 +828,7 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
                 <div
                     className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4"
                     onMouseDown={(event) => {
-                        if (event.target === event.currentTarget) setShowStatusModal(false);
+                        if (event.target === event.currentTarget && !statusProcessing) setShowStatusModal(false);
                     }}
                 >
                     <div
@@ -881,21 +856,27 @@ export default function EmployeesIndex({ employees: initialEmployees = null }) {
                         <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:justify-end sm:gap-2.5">
                             <button
                                 type="button"
+                                disabled={statusProcessing}
                                 onClick={() => setShowStatusModal(false)}
-                                className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/20 sm:w-auto"
+                                className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] focus:outline-none focus:ring-2 focus:ring-[#8B0F14]/20 disabled:opacity-50 sm:w-auto"
                             >
                                 Batal
                             </button>
                             <button
                                 type="button"
+                                disabled={statusProcessing}
                                 onClick={handleConfirmStatus}
-                                className={`w-full rounded-lg px-4 py-2.5 text-xs font-semibold text-white transition focus:outline-none sm:w-auto ${
+                                className={`w-full rounded-lg px-4 py-2.5 text-xs font-semibold text-white transition focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto ${
                                     isEmployeeActive(selectedEmployee)
                                         ? 'bg-[#D92020] hover:bg-[#B51A1A] focus:ring-2 focus:ring-[#D92020]/30'
                                         : 'bg-[#1E8E3E] hover:bg-[#166E2E] focus:ring-2 focus:ring-[#1E8E3E]/30'
                                 }`}
                             >
-                                {isEmployeeActive(selectedEmployee) ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan'}
+                                {statusProcessing
+                                    ? 'Memproses...'
+                                    : isEmployeeActive(selectedEmployee)
+                                      ? 'Ya, Nonaktifkan'
+                                      : 'Ya, Aktifkan'}
                             </button>
                         </div>
                     </div>

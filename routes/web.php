@@ -10,6 +10,7 @@ use App\Http\Controllers\Superadmin\UserManagementController as SuperadminUserMa
 use App\Http\Controllers\Superadmin\IpBlockListController as SuperadminIpBlockListController;
 use App\Http\Controllers\Superadmin\SystemLogController as SuperadminSystemLogsController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\EmployeeManagementController as AdminEmployeeManagementController;
 use App\Http\Controllers\Employee\DashboardController as EmployeeDashboardController;
 
 Route::get('/', function () {
@@ -57,7 +58,12 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
     
     // Employee Management
-    Route::get('/admin/employee-management', function () { return Inertia::render('Admin/EmployeeManagement/Index'); })->name('admin.employee-management.index');
+    Route::get('/admin/employee-management', [AdminEmployeeManagementController::class, 'index'])->name('admin.employee-management.index');
+    Route::post('/admin/employee-management', [AdminEmployeeManagementController::class, 'store'])->name('admin.employee-management.store');
+    Route::put('/admin/employee-management/{employee}', [AdminEmployeeManagementController::class, 'update'])->name('admin.employee-management.update');
+    Route::delete('/admin/employee-management/{employee}', [AdminEmployeeManagementController::class, 'destroy'])->name('admin.employee-management.destroy');
+    
+    
     Route::get('/admin/document-recap', function () { return Inertia::render('Admin/DocumentRecap/Index'); })->name('admin.document-recap.index');
     Route::get('/admin/document-activity-log', function () { return Inertia::render('Admin/DocumentActivityLog/Index'); })->name('admin.document-activity-log.index');
     Route::get('/admin/document-management', function () { return Inertia::render('Admin/DocumentManagement/Index'); })->name('admin.document-management.index');

@@ -100,7 +100,7 @@ public function authenticate(): void
         Auth::guard('web')->logout();
 
         throw ValidationException::withMessages([
-            'login' => 'Akun Anda telah dinonaktifkan. Silakan menghubungi Superadmin.',
+            'login' => 'Akun Anda telah dinonaktifkan. Silakan menghubungi Superadmin atau Admin Bidang anda.',
         ]);
     }
 

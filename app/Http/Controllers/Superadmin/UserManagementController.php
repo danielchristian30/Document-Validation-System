@@ -9,17 +9,11 @@ use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
-use Symfony\Component\Console\Input\Input;
 
 class UserManagementController extends Controller
 {
     public function index(Request $request)
     {
-        // abort_unless(
-        //    $this->isAuthorizedSuperadmin($request->user()),
-        //     403,
-        //     'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
-        // );
 
         $request->validate([
             'bidang' => [
@@ -45,11 +39,6 @@ class UserManagementController extends Controller
 
     public function store(Request $request)
     {
-        // abort_unless(
-        //    $this->isAuthorizedSuperadmin($request->user()),
-        //     403,
-        //     'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
-        // );
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -91,11 +80,6 @@ class UserManagementController extends Controller
     
     public function update(Request $request, User $user)
     {
-        // abort_unless(
-        //    $this->isAuthorizedSuperadmin($request->user()),
-        //     403,
-        //     'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
-        // );
 
         // Lindungi akun superadmin dari perubahan melalui fitur ini.
         if ($user->role === 'superadmin') {
@@ -155,11 +139,6 @@ class UserManagementController extends Controller
  */
     public function destroy(Request $request, User $user)
         {
-            // abort_unless(
-            //     $this->isAuthorizedSuperadmin($request->user()),
-            //         403,
-            //         'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
-            // );
 
             if ((string) $request->user()->id === (string) $user->id) {
                 return back()->with(

@@ -264,7 +264,7 @@ export default function AdminDashboard({
 
             <PageHeader
                 title={`Dashboard Admin ${bidang}`}
-                description={`Pantau dokumen, aktivitas pegawai, dan status keabsahan dokumen pada ${bidang}.`}
+                description={`Pantau dokumen, aktivitas pegawai, dan status keabsahan dokumen pada bidang ${bidang}.`}
             />
 
             {/* Ruang lingkup bidang */}

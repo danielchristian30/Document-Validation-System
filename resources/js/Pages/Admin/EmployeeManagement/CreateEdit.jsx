@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useForm } from '@inertiajs/react';
 
 const EMAIL_DOMAIN = '@denpasarkota.com';
 
@@ -8,12 +9,22 @@ export default function CreateEditModal({
     onClose,
     employee = null,
     bidang = '',
-    onSave,
+    onSuccess,
 }) {
     const [mounted, setMounted] = useState(false);
-    const [processing, setProcessing] = useState(false);
-    const [errors, setErrors] = useState({});
-    const [data, setDataState] = useState({
+    const isEdit = Boolean(employee);
+
+    const {
+        data,
+        setData,
+        post,
+        put,
+        processing,
+        errors,
+        clearErrors,
+        setError,
+        transform,
+    } = useForm({
         name: '',
         username: '',
         email: '',
@@ -21,29 +32,16 @@ export default function CreateEditModal({
         password_confirmation: '',
     });
 
-    const isEdit = Boolean(employee);
-
     useEffect(() => {
         setMounted(true);
     }, []);
-
-    const setData = (field, value) => {
-        setDataState((prev) => ({ ...prev, [field]: value }));
-        if (errors[field]) {
-            setErrors((prev) => {
-                const next = { ...prev };
-                delete next[field];
-                return next;
-            });
-        }
-    };
 
     // Isi form saat modal dibuka atau pegawai yang dipilih berubah.
     useEffect(() => {
         if (!show) return;
 
-        setErrors({});
-        setDataState({
+        clearErrors();
+        setData({
             name: employee?.name || '',
             username:
                 employee?.username ||
@@ -61,60 +59,80 @@ export default function CreateEditModal({
     const closeModal = () => {
         if (processing) return;
 
-        setErrors({});
+        clearErrors();
         onClose();
     };
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        clearErrors();
 
-        const newErrors = {};
         const trimmedName = data.name.trim();
         const trimmedUsername = data.username.trim();
         const emailPrefix = data.email.split('@')[0].trim();
 
+        let hasClientError = false;
+
         if (!trimmedName) {
-            newErrors.name = 'Nama lengkap wajib diisi.';
+            setError('name', 'Nama lengkap wajib diisi.');
+            hasClientError = true;
         }
         if (!trimmedUsername) {
-            newErrors.username = 'Username wajib diisi.';
+            setError('username', 'Username wajib diisi.');
+            hasClientError = true;
         }
         if (!emailPrefix) {
-            newErrors.email = 'Alamat email wajib diisi.';
+            setError('email', 'Alamat email wajib diisi.');
+            hasClientError = true;
         }
         if (!isEdit && data.password.length < 8) {
-            newErrors.password = 'Password minimal 8 karakter.';
+            setError('password', 'Password minimal 8 karakter.');
+            hasClientError = true;
         } else if (
             isEdit &&
             data.password.length > 0 &&
             data.password.length < 8
         ) {
-            newErrors.password = 'Password minimal 8 karakter.';
+            setError('password', 'Password minimal 8 karakter.');
+            hasClientError = true;
         }
         if (data.password !== data.password_confirmation) {
-            newErrors.password_confirmation =
-                'Konfirmasi password tidak cocok.';
+            setError(
+                'password_confirmation',
+                'Konfirmasi password tidak cocok.'
+            );
+            hasClientError = true;
         }
 
-        if (Object.keys(newErrors).length > 0) {
-            setErrors(newErrors);
-            return;
-        }
+        if (hasClientError) return;
 
-        setProcessing(true);
-
-        const payload = {
+        transform((currentData) => ({
             name: trimmedName,
             username: trimmedUsername,
             email: `${emailPrefix}${EMAIL_DOMAIN}`,
-            ...(data.password ? { password: data.password } : {}),
+            ...(currentData.password
+                ? {
+                      password: currentData.password,
+                      password_confirmation: currentData.password_confirmation,
+                  }
+                : {}),
+        }));
+
+        const requestOptions = {
+            preserveScroll: true,
+            onSuccess: () => {
+                clearErrors();
+                if (onSuccess) {
+                    onSuccess(!isEdit);
+                }
+            },
         };
 
-        if (onSave) {
-            onSave(payload);
+        if (isEdit) {
+            put(route('admin.employee-management.update', employee.id), requestOptions);
+        } else {
+            post(route('admin.employee-management.store'), requestOptions);
         }
-
-        setProcessing(false);
     };
 
     const inputClass =
