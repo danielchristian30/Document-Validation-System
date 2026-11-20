@@ -144,8 +144,8 @@ class EmployeeManagementController extends Controller
             'username' => [
                 'required',
                 'string',
-                'min:3',
-                'max:50',
+                'min:4',
+                'max:15',
                 'alpha_dash',
                 Rule::unique('users', 'username'),
             ],
@@ -162,6 +162,7 @@ class EmployeeManagementController extends Controller
                 'required',
                 'string',
                 Password::min(8),
+                'confirmed'
             ],
         ], [
             'username.unique' => 'Username sudah digunakan oleh akun lain.',
@@ -192,7 +193,7 @@ class EmployeeManagementController extends Controller
 
         return back()->with(
             'success',
-            "Pegawai baru \"{$employee->name}\" berhasil ditambahkan."
+            "Pegawai {$employee->name} berhasil ditambahkan."
         );
     }
 
@@ -221,8 +222,8 @@ class EmployeeManagementController extends Controller
             'username' => [
                 'required',
                 'string',
-                'min:3',
-                'max:50',
+                'min:4',
+                'max:15',
                 'alpha_dash',
                 Rule::unique('users', 'username')
                     ->ignore($employee->id),
@@ -241,6 +242,7 @@ class EmployeeManagementController extends Controller
                 'nullable',
                 'string',
                 Password::min(8),
+                'confirmed',
             ],
         ], [
             'username.unique' => 'Username sudah digunakan oleh akun lain.',
@@ -306,7 +308,7 @@ class EmployeeManagementController extends Controller
              */
             if ($passwordChanged) {
                 AuditLogger::log(
-                    'employee_management',
+                    'user-management',
                     "Admin mengubah password pegawai {$employee->username}.",
                     'password_changed',
                     [
@@ -334,7 +336,7 @@ class EmployeeManagementController extends Controller
 
         return back()->with(
             'success',
-            "Data pegawai \"{$result['name']}\" berhasil diperbarui."
+            "Data pegawai {$result['name']} berhasil diperbarui."
         );
     }
 
@@ -375,8 +377,8 @@ class EmployeeManagementController extends Controller
         });
 
         $message = $result['status']
-            ? "Akun pegawai \"{$result['name']}\" berhasil diaktifkan kembali."
-            : "Akun pegawai \"{$result['name']}\" berhasil dinonaktifkan.";
+            ? "Akun pegawai {$result['name']} berhasil diaktifkan kembali."
+            : "Akun pegawai {$result['name']} berhasil dinonaktifkan.";
 
         return back()->with('success', $message);
     }

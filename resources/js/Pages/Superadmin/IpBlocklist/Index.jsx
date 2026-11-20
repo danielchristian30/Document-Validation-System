@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Head, useForm, router } from '@inertiajs/react';
+import { Head, useForm, router, usePage } from '@inertiajs/react';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
 import { PageHeader } from '@/Components/SuperadminUI';
 
@@ -179,6 +179,36 @@ export default function IPBlocklistIndex({
     const [showModal, setShowModal] = useState(false);
     const [selectedUnblockIP, setSelectedUnblockIP] = useState(null);
     const [isCustomReason, setIsCustomReason] = useState(false);
+    const [mounted, setMounted] = useState(false);
+
+    const { flash } = usePage().props;
+    const [toast, setToast] = useState(null);
+
+    useEffect(() => {
+        setMounted(true);
+    }, []);
+
+    useEffect(() => {
+        const message = flash?.error || flash?.success;
+
+        if (!message) return;
+
+        setToast({
+            id: Date.now(),
+            type: flash?.error ? 'error' : 'success',
+            message,
+        });
+    }, [flash?.error, flash?.success]);
+
+    useEffect(() => {
+        if (!toast || toast.type === 'loading') return;
+
+        const timer = window.setTimeout(() => {
+            setToast(null);
+        }, 4500);
+
+        return () => window.clearTimeout(timer);
+    }, [toast]);
 
     const availableReasons = reasonOptions;
 
@@ -231,16 +261,35 @@ export default function IPBlocklistIndex({
     const handleSubmit = (event) => {
         event.preventDefault();
 
+        setToast({
+            id: Date.now(),
+            type: 'loading',
+            message: `Sedang memblokir alamat IP ${data.ip_address}...`,
+        });
+
         post(route('superadmin.ip-blocklist.store'), {
             preserveScroll: true,
             onSuccess: () => {
                 closeModal();
+            },
+            onError: () => {
+                setToast({
+                    id: Date.now(),
+                    type: 'error',
+                    message: 'Gagal memblokir IP. Periksa kembali format IP dan alasan pemblokiran.',
+                });
             },
         });
     };
 
     const confirmUnblockIP = () => {
         if (!selectedUnblockIP) return;
+
+        setToast({
+            id: Date.now(),
+            type: 'loading',
+            message: `Sedang membuka blokir IP ${selectedUnblockIP.ip_address}...`,
+        });
 
         router.delete(
             route('superadmin.ip-blocklist.destroy', selectedUnblockIP.id),
@@ -249,6 +298,13 @@ export default function IPBlocklistIndex({
                 onSuccess: () => {
                     setSelectedUnblockIP(null);
                 },
+                onError: () => {
+                    setToast({
+                        id: Date.now(),
+                        type: 'error',
+                        message: 'Permintaan gagal diproses. Periksa kembali koneksi Anda.',
+                    });
+                },
             }
         );
     };
@@ -256,6 +312,97 @@ export default function IPBlocklistIndex({
     return (
         <SuperadminLayout>
             <Head title="IP Blocklist - SIVALDEN" />
+
+            {/* TOAST ALERT */}
+            {mounted && toast && createPortal(
+                <>
+                    <style>{`
+                        @keyframes sivalden-toast-progress {
+                            from { width: 100%; }
+                            to { width: 0%; }
+                        }
+                        @keyframes sivalden-toast-loading {
+                            from { transform: translateX(-110%); }
+                            to { transform: translateX(280%); }
+                        }
+                    `}</style>
+
+                    <div
+                        key={toast.id}
+                        role={toast.type === 'error' ? 'alert' : 'status'}
+                        aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+                        className={`fixed left-1/2 top-4 z-[10000] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 overflow-hidden rounded-lg border border-[#E5E7EB] border-l-4 bg-white shadow-md ${
+                            toast.type === 'error'
+                                ? 'border-l-[#D92020]'
+                                : toast.type === 'loading'
+                                    ? 'border-l-[#8B0F14]'
+                                    : 'border-l-[#1E8E3E]'
+                        }`}
+                    >
+                        <div className="flex items-center gap-2.5 px-3.5 py-3">
+                            <div className={`shrink-0 ${
+                                toast.type === 'error'
+                                    ? 'text-[#D92020]'
+                                    : toast.type === 'loading'
+                                        ? 'text-[#8B0F14]'
+                                        : 'text-[#1E8E3E]'
+                            }`}>
+                                {toast.type === 'loading' ? (
+                                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <circle className="opacity-25" cx="12" cy="12" r="9" strokeWidth="3" />
+                                        <path className="opacity-75" strokeLinecap="round" strokeWidth="3" d="M21 12a9 9 0 00-9-9" />
+                                    </svg>
+                                ) : toast.type === 'error' ? (
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                ) : (
+                                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                    </svg>
+                                )}
+                            </div>
+
+                            <div className="min-w-0 flex-1 text-sm leading-snug text-[#262626]">
+                                <span className="mr-1.5 font-semibold">
+                                    {toast.type === 'error'
+                                        ? 'Gagal.'
+                                        : toast.type === 'loading'
+                                            ? 'Memproses.'
+                                            : 'Berhasil.'}
+                                </span>
+                                <span className="break-words text-[#525252]">{toast.message}</span>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setToast(null)}
+                                aria-label="Tutup notifikasi"
+                                className="shrink-0 rounded p-1 text-[#9CA3AF] transition hover:bg-[#F3F4F6] hover:text-[#262626]"
+                            >
+                                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div className="h-0.5 w-full overflow-hidden bg-[#F3F4F6]">
+                            {toast.type === 'loading' ? (
+                                <div
+                                    className="h-full w-2/5 bg-[#8B0F14]"
+                                    style={{ animation: 'sivalden-toast-loading 1.2s ease-in-out infinite' }}
+                                />
+                            ) : (
+                                <div
+                                    className={`h-full ${toast.type === 'error' ? 'bg-[#D92020]' : 'bg-[#1E8E3E]'}`}
+                                    style={{ animation: 'sivalden-toast-progress 4500ms linear forwards' }}
+                                />
+                            )}
+                        </div>
+                    </div>
+                </>,
+                document.body
+            )}
 
             <div className="w-full min-w-0">
                 <PageHeader
@@ -556,7 +703,7 @@ export default function IPBlocklistIndex({
             </div>
 
             {/* Modal Tambah IP Blokir */}
-            {showModal && createPortal(
+            {mounted && showModal && createPortal(
                 <div
                     className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-3 backdrop-blur-sm sm:items-center sm:p-4"
                     onMouseDown={(e) => {
@@ -667,7 +814,7 @@ export default function IPBlocklistIndex({
             )}
 
             {/* Modal Konfirmasi Unblock */}
-            {selectedUnblockIP && createPortal(
+            {mounted && selectedUnblockIP && createPortal(
                 <div
                     className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-3 backdrop-blur-sm sm:items-center sm:p-4"
                     onMouseDown={(e) => {
