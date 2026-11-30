@@ -1190,5 +1190,4 @@ export default function UsersIndex({
         </div>
     );
 }
-
 UsersIndex.layout = (page) => <SuperadminLayout>{page}</SuperadminLayout>;

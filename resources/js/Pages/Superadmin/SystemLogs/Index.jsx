@@ -1658,7 +1658,7 @@ export default function SystemLogsIndex({
 
     return (
         <SuperadminLayout>
-            <Head title="System Logs - SIVALDEN" />
+            <Head title="System Logs" />
 
             <div className="w-full min-w-0">
                 {/* Header */}

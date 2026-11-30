@@ -5,15 +5,23 @@ let lastAdminNavIndex = -1;
 
 function Brand({ compact = false }) {
     return (
-        <div className="group flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[8px] bg-white/10 transition-transform duration-200 group-hover:scale-105">
-                <svg className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
+        <div className="group flex min-w-0 items-center gap-2">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[8px] transition-transform duration-200 group-hover:scale-105">
+                <img 
+                src="/assets/logo.webp" 
+                alt="Logo SIVALDEN" 
+                className="h-full w-full object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.75)]" 
+                />
             </div>
-            <div className="min-w-0">
-                <h2 className="truncate font-montserrat text-lg font-extrabold tracking-tight">SIVALDEN</h2>
-                {!compact && <p className="text-[10px] text-white/70">Pemerintah Kota Denpasar</p>}
+            <div className="min-w-0 flex flex-col justify-center">
+                <h2 className="truncate font-montserrat text-lg font-extrabold leading-tight tracking-tight text-white drop-shadow-sm">
+                SIVALDEN
+                </h2>
+                {!compact && (
+                <p className="mt-0.5 text-[10px] leading-none text-white/80">
+                    Pemerintah Kota Denpasar
+                </p>
+                )}
             </div>
         </div>
     );
@@ -347,13 +355,11 @@ export default function AdminLayout({ children }) {
                 setIsProfileOpen(false);
             }
         };
-
         const handleClickOutside = (event) => {
             if (profileRef.current && !profileRef.current.contains(event.target)) {
                 setIsProfileOpen(false);
             }
         };
-
         window.addEventListener('keydown', handleKeyDown);
         document.addEventListener('mousedown', handleClickOutside);
         return () => {
@@ -438,10 +444,12 @@ export default function AdminLayout({ children }) {
                     {/* MOBILE TOPBAR */}
                     <header className="sticky top-1 z-40 flex h-16 items-center justify-between border-b border-[#E5E7EB] bg-white/95 px-4 shadow-sm backdrop-blur lg:hidden sm:px-5">
                         <div className="flex min-w-0 items-center gap-3">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#8B0F14]">
-                                <svg className="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                                </svg>
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center">
+                                <img
+                                    src="/assets/logo.webp"
+                                    alt="Logo SIVALDEN"
+                                    className="h-full w-full object-contain"
+                                />
                             </div>
                             <div className="min-w-0">
                                 <p className="truncate font-montserrat text-sm font-extrabold tracking-tight text-[#262626]">SIVALDEN</p>

@@ -8,7 +8,7 @@ export default function Navbar({ auth }) {
                 <div className="mx-auto flex max-w-7xl items-center justify-between">
                     {/* Brand Logo & Title */}
                     <Link href="/" className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#8B0F14] text-white font-bold">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-[5px] text-white font-bold">
                             <img
                                 src="/assets/logo.webp"
                                 alt="Logo SIVALDEN"

@@ -78,17 +78,12 @@ export default function Login({ status, canResetPassword }) {
                                 <img
                                     src="/assets/logo.webp"
                                     alt="Logo SIVALDEN"
-                                    className="h-12 w-12 object-contain transition-transform duration-200 group-hover:scale-105"
+                                    className="h-32 w-32 object-contain transition-transform duration-200 group-hover:scale-105"
                                 />
-                                <div className="text-left">
-                                    <h1 className="font-montserrat text-2xl font-extrabold tracking-tight text-[#262626] transition-colors duration-200 group-hover:text-[#8B0F14]">
-                                        SIVALDEN
-                                    </h1>
-                                </div>
                             </Link>
 
-                            <h2 className="mt-6 font-montserrat text-xl font-bold text-[#262626]">
-                                Login Portal
+                            <h2 className="font-montserrat text-xl font-bold text-[#262626]">
+                                SIVALDEN
                             </h2>
                             <p className="mt-1.5 text-xs text-[#7F8C8D]">
                                 Masukkan kredensial username atau email resmi untuk mengelola validasi dokumen.
@@ -124,7 +119,7 @@ export default function Login({ status, canResetPassword }) {
                                         autoComplete="username"
                                         autoFocus
                                         onChange={(e) => setData('login', e.target.value)}
-                                        placeholder="Username atau email@denpasarkota.go.id"
+                                        placeholder="Username atau email@denpasarkota.com"
                                         className={`w-full rounded-[8px] border px-3.5 py-2.5 text-sm font-medium text-[#262626] placeholder-[#7F8C8D]/60 transition-all duration-200 focus:outline-none ${
                                             errors.login
                                                 ? 'border-[#D92020] bg-[#D92020]/5 focus:border-[#D92020] focus:ring-1 focus:ring-[#D92020]'
@@ -238,7 +233,7 @@ export default function Login({ status, canResetPassword }) {
                                     </>
                                 ) : (
                                     <>
-                                        <span>Masuk ke Portal</span>
+                                        <span>Masuk</span>
                                     </>
                                 )}
                             </button>
