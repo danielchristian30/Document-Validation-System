@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Head, router } from '@inertiajs/react';
+import ExcelJS from 'exceljs';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
 import { PageHeader } from '@/Components/SuperadminUI';
 
@@ -12,6 +13,7 @@ const logNameOptions = [
     { value: 'authentication', label: 'authentication' },
     { value: 'user-management', label: 'user-management' },
     { value: 'security', label: 'security' },
+    { value: 'document-activity', label: 'document-activity' },
 ];
 
 const roleOptions = [
@@ -19,6 +21,12 @@ const roleOptions = [
     'Superadmin',
     'Admin',
     'Pegawai',
+];
+
+const EXPORT_PERIOD_OPTIONS = [
+    { value: '7hari', label: '7 Hari Terakhir' },
+    { value: '30hari', label: '30 Hari Terakhir' },
+    { value: 'semua', label: 'Semua Data' },
 ];
 
 function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max-w-2xl', children }) {
@@ -131,6 +139,88 @@ function formatDateTime(value) {
     });
 }
 
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Menambahkan prefix scope ke setiap selector CSS agar style laporan PDF
+// tidak bocor ke halaman utama. Selector "body" dipetakan ke elemen root laporan.
+function scopePdfCss(css, scope) {
+    return String(css || '')
+        .replace(/@page\s*\{[^}]*\}/g, '')
+        .replace(/(^|\})\s*([^{}@]+)\{/g, (_, close, selectors) => {
+            const scoped = selectors
+                .split(',')
+                .map((selector) => selector.trim())
+                .filter(Boolean)
+                .map((selector) =>
+                    selector === 'body' || selector === 'html' ? scope : `${scope} ${selector}`
+                )
+                .join(', ');
+
+            return `${close}\n${scoped} {`;
+        });
+}
+
+function getEventTone(event) {
+    const lower = String(event || '').toLowerCase();
+
+    const isDanger = [
+        'access_denied',
+        'blocked',
+        'login_failed',
+        'deleted',
+        'deactivated',
+        'force_deleted',
+        'revoked',
+        'failed',
+    ].includes(lower) || /(fail|block|denied|delet|deactivat|revok)/.test(lower);
+
+    if (isDanger) return 'danger';
+
+    const isSuccess = [
+        'created',
+        'login',
+        'login_success',
+        'activated',
+        'restored',
+        'unblocked',
+        'signed',
+    ].includes(lower) || /(creat|success|activat|unblock|restor|sign)/.test(lower);
+
+    if (isSuccess) return 'success';
+
+    const isWarning = [
+        'updated',
+        'exported',
+        'password_changed',
+        'role_updated',
+    ].includes(lower) || /(updat|edit|export|chang)/.test(lower);
+
+    if (isWarning) return 'warning';
+
+    return 'neutral';
+}
+
+function buildLogDetailText(log) {
+    const parts = [
+        `Log ID: ${log.id ?? '—'}`,
+        `Subject: ${log.subject_type || '—'} (ID: ${log.subject_id ?? '—'})`,
+        `Causer: ${log.causer_type || '—'} (ID: ${log.causer_id ?? '—'})`,
+        `Request: ${[log.properties?.method, log.properties?.route].filter(Boolean).join(' ') || '—'}`,
+        `Batch UUID: ${log.batch_uuid || '—'}`,
+        `Updated At: ${formatDateTime(log.updated_at)}`,
+        `Properties: ${JSON.stringify(log.properties || {})}`,
+    ];
+
+    return parts.join(' | ');
+}
+
 function LogNameBadge({ logName }) {
     const normalized = (logName || 'default').toLowerCase();
 
@@ -138,6 +228,7 @@ function LogNameBadge({ logName }) {
         security: 'bg-[#FCEBEC] text-[#8B0F14] ring-1 ring-inset ring-[#8B0F14]/20',
         authentication: 'bg-[#FFF4D6] text-[#A66A00] ring-1 ring-inset ring-[#A66A00]/20',
         'user-management': 'bg-[#E6F4EA] text-[#1E8E3E] ring-1 ring-inset ring-[#1E8E3E]/20',
+        'document-activity': 'bg-[#E8F1FD] text-[#1A56DB] ring-1 ring-inset ring-[#1A56DB]/20',
         default: 'bg-[#F5F5F5] text-[#525252] ring-1 ring-inset ring-[#E5E7EB]',
     };
 
@@ -152,43 +243,18 @@ function LogNameBadge({ logName }) {
 
 function EventBadge({ event }) {
     const normalizedEvent = event || '—';
-    const lower = normalizedEvent.toLowerCase();
-
-    const isDanger = [
-        'access_denied',
-        'blocked',
-        'login_failed',
-        'deleted',
-        'deactivated',
-        'force_deleted',
-    ].includes(lower) || /(fail|block|denied|delet|deactivat)/.test(lower);
-
-    const isSuccess = [
-        'created',
-        'login',
-        'login_success',
-        'activated',
-        'restored',
-        'unblocked',
-    ].includes(lower) || /(creat|success|activat|unblock|restor)/.test(lower);
-
-    const isWarning = [
-        'updated',
-        'exported',
-        'password_changed',
-        'role_updated',
-    ].includes(lower) || /(updat|edit|export|chang)/.test(lower);
+    const tone = getEventTone(normalizedEvent);
 
     let badgeStyle = 'bg-[#F3F4F6] text-[#525252]';
     let dotStyle = 'bg-[#737373]';
 
-    if (isDanger) {
+    if (tone === 'danger') {
         badgeStyle = 'bg-[#FCEBEC] text-[#D92020]';
         dotStyle = 'bg-[#D92020]';
-    } else if (isSuccess) {
+    } else if (tone === 'success') {
         badgeStyle = 'bg-[#E6F4EA] text-[#1E8E3E]';
         dotStyle = 'bg-[#1E8E3E]';
-    } else if (isWarning) {
+    } else if (tone === 'warning') {
         badgeStyle = 'bg-[#FFF4D6] text-[#A66A00]';
         dotStyle = 'bg-[#A66A00]';
     }
@@ -327,6 +393,14 @@ function SearchIcon() {
     );
 }
 
+function DownloadIcon() {
+    return (
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3" />
+        </svg>
+    );
+}
+
 function CloseIcon() {
     return (
         <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -335,9 +409,9 @@ function CloseIcon() {
     );
 }
 
-function LoadingIcon() {
+function LoadingIcon({ className = 'h-4 w-4 text-[#8B0F14]' }) {
     return (
-        <svg className="h-4 w-4 animate-spin text-[#8B0F14]" fill="none" viewBox="0 0 24 24">
+        <svg className={`animate-spin ${className}`} fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
         </svg>
@@ -375,6 +449,7 @@ function DetailField({ label, value, mono = false }) {
 
 export default function SystemLogsIndex({
     logs,
+    exportLogs,
     stats,
     filters,
 }) {
@@ -391,9 +466,24 @@ export default function SystemLogsIndex({
     const [dateFilter, setDateFilter] = useState(filters?.date ?? 'Semua Waktu');
 
     const [selectedLog, setSelectedLog] = useState(null);
+    const [showExportModal, setShowExportModal] = useState(false);
+    const [exportPeriod, setExportPeriod] = useState('7hari');
+    const [exportingFormat, setExportingFormat] = useState(null);
     const [toast, setToast] = useState(null);
     const [mounted, setMounted] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
+
+    const isExporting = exportingFormat !== null;
+
+    const activePeriodIndex = Math.max(
+        0,
+        EXPORT_PERIOD_OPTIONS.findIndex((option) => option.value === exportPeriod)
+    );
+
+    const handleOpenExportModal = () => {
+        setExportPeriod('7hari');
+        setShowExportModal(true);
+    };
 
     const lastRequestedSearch = useRef((filters?.search ?? '').trim());
     const debounceTimer = useRef(null);
@@ -465,7 +555,7 @@ export default function SystemLogsIndex({
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
-                only: ['logs', 'stats', 'filters'],
+                only: ['logs', 'exportLogs', 'stats', 'filters'],
                 onStart: () => setIsLoading(true),
                 onFinish: () => setIsLoading(false),
             }
@@ -526,7 +616,7 @@ export default function SystemLogsIndex({
         router.visit(url, {
             preserveState: true,
             preserveScroll: true,
-            only: ['logs', 'stats', 'filters'],
+            only: ['logs', 'exportLogs', 'stats', 'filters'],
             onStart: () => setIsLoading(true),
             onFinish: () => setIsLoading(false),
         });
@@ -552,7 +642,7 @@ export default function SystemLogsIndex({
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
-                only: ['logs', 'stats', 'filters'],
+                only: ['logs', 'exportLogs', 'stats', 'filters'],
                 onStart: () => setIsLoading(true),
                 onFinish: () => setIsLoading(false),
             }
@@ -563,89 +653,998 @@ export default function SystemLogsIndex({
         return Number(value ?? 0).toLocaleString('id-ID');
     };
 
+    const sourceLogsForExport = useMemo(() => {
+        if (Array.isArray(exportLogs)) return exportLogs;
+        return paginatedLogs;
+    }, [exportLogs, paginatedLogs]);
+
+    const logsForExport = useMemo(() => {
+        if (exportPeriod === 'semua') {
+            return sourceLogsForExport;
+        }
+
+        const days = exportPeriod === '7hari' ? 7 : 30;
+        const cutoff = new Date();
+        cutoff.setHours(0, 0, 0, 0);
+        cutoff.setDate(cutoff.getDate() - (days - 1));
+
+        return sourceLogsForExport.filter((log) => {
+            if (!log.created_at) return false;
+            const parsed = new Date(log.created_at);
+            if (Number.isNaN(parsed.getTime())) return false;
+            return parsed >= cutoff;
+        });
+    }, [sourceLogsForExport, exportPeriod]);
+
+    const recapBreakdown = useMemo(() => {
+        const total = logsForExport.length;
+        const byLogNameMap = new Map();
+        const byEventMap = new Map();
+
+        logsForExport.forEach((log) => {
+            const nameKey = log.log_name || 'default';
+            byLogNameMap.set(nameKey, (byLogNameMap.get(nameKey) || 0) + 1);
+
+            const eventKey = log.event || 'unknown';
+            byEventMap.set(eventKey, (byEventMap.get(eventKey) || 0) + 1);
+        });
+
+        const byLogName = Array.from(byLogNameMap.entries())
+            .sort((a, b) => b[1] - a[1])
+            .map(([name, count]) => ({
+                name,
+                count,
+                pct: total > 0 ? `${((count / total) * 100).toFixed(1).replace('.', ',')}%` : '0,0%',
+            }));
+
+        const byEvent = Array.from(byEventMap.entries())
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 10)
+            .map(([event, count]) => ({
+                event,
+                count,
+                tone: getEventTone(event),
+                pct: total > 0 ? `${((count / total) * 100).toFixed(1).replace('.', ',')}%` : '0,0%',
+            }));
+
+        return { total, byLogName, byEvent };
+    }, [logsForExport]);
+
+    const getPeriodLabel = () => {
+        return EXPORT_PERIOD_OPTIONS.find((item) => item.value === exportPeriod)?.label || 'Semua Data';
+    };
+
+    const activeFilterSummary = useMemo(() => {
+        const parts = [];
+        if (logNameFilter !== 'Semua Log') parts.push(`Log: ${logNameFilter}`);
+        if (roleFilter !== 'Semua Role') parts.push(`Role: ${roleFilter}`);
+        if (search.trim() !== '') parts.push(`Kata kunci: "${search.trim()}"`);
+        return parts.length > 0 ? parts.join(' · ') : 'Semua Kategori & Role';
+    }, [logNameFilter, roleFilter, search]);
+
+    // --- 1. EXPORT CSV LENGKAP ---
     const exportCSV = () => {
-        if (paginatedLogs.length === 0) {
+        if (logsForExport.length === 0) {
             setToast({
                 id: Date.now(),
                 type: 'error',
-                message: 'Tidak ada data log pada halaman ini.',
+                message: `Tidak ada data log pada rentang "${getPeriodLabel()}".`,
             });
-
             return;
         }
 
         const headers = [
-            'ID',
+            'No',
+            'DateTime (Created At)',
+            'Updated At',
             'Log Name',
             'Description',
-            'Event',
-            'Subject Type',
-            'Subject ID',
-            'Causer Type',
-            'Causer ID',
             'Causer Name',
             'Causer Role',
-            'IP',
+            'Causer Type',
+            'Causer ID',
+            'IP Address',
             'User Agent',
+            'Event',
+            'Log ID',
+            'Subject Type',
+            'Subject ID',
             'HTTP Method',
             'Route',
-            'Properties',
             'Batch UUID',
-            'Created At',
-            'Updated At',
+            'Properties (JSON)',
+            'Detail Lengkap',
         ];
 
-        const rows = paginatedLogs.map((log) => [
-            log.id,
-            log.log_name,
-            log.description,
-            log.event,
-            log.subject_type,
-            log.subject_id,
-            log.causer_type,
-            log.causer_id,
-            log.causer_name,
-            log.causer_role,
-            log.properties?.ip,
-            log.properties?.user_agent,
-            log.properties?.method,
-            log.properties?.route,
+        const rows = logsForExport.map((log, idx) => [
+            idx + 1,
+            formatDateTime(log.created_at),
+            formatDateTime(log.updated_at),
+            log.log_name || 'default',
+            log.description || 'Tidak ada deskripsi',
+            log.causer_name || '—',
+            log.causer_role || '—',
+            log.causer_type || '—',
+            log.causer_id ?? '—',
+            log.properties?.ip || '—',
+            log.properties?.user_agent || 'Tidak tersedia',
+            log.event || '—',
+            log.id ?? '—',
+            log.subject_type || '—',
+            log.subject_id ?? '—',
+            log.properties?.method || '—',
+            log.properties?.route || '—',
+            log.batch_uuid || '—',
             JSON.stringify(log.properties || {}),
-            log.batch_uuid,
-            log.created_at,
-            log.updated_at,
+            buildLogDetailText(log),
         ]);
 
-        const escapeCSV = (value) => {
-            return `"${String(value ?? '').replace(/"/g, '""')}"`;
-        };
+        const escapeCSV = (value) => `"${String(value ?? '').replace(/"/g, '""')}"`;
 
         const csv = [headers, ...rows]
             .map((row) => row.map(escapeCSV).join(','))
             .join('\r\n');
 
-        const blob = new Blob(
-            ['\uFEFF', csv],
-            { type: 'text/csv;charset=utf-8;' }
-        );
-
+        const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const anchor = document.createElement('a');
+        const dateStamp = new Date().toISOString().slice(0, 10);
 
         anchor.href = url;
-        anchor.download = `sivalden-system-logs-page-${currentPage}-${new Date().toISOString().slice(0, 10)}.csv`;
+        anchor.download = `sivalden-system-logs-${exportPeriod}-${dateStamp}.csv`;
 
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();
-
         URL.revokeObjectURL(url);
 
+        setShowExportModal(false);
         setToast({
             id: Date.now(),
             type: 'success',
-            message: `${paginatedLogs.length} data log pada halaman ini berhasil diekspor.`,
+            message: `${logsForExport.length} data log (${getPeriodLabel()}) berhasil diekspor ke CSV.`,
         });
+    };
+
+    // --- 2. EXPORT EXCEL (.xlsx ASLI VIA EXCELJS - 2 WORKSHEET LENGKAP) ---
+    const exportExcel = async () => {
+        if (logsForExport.length === 0) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: `Tidak ada data log pada rentang "${getPeriodLabel()}".`,
+            });
+            return;
+        }
+
+        setExportingFormat('excel');
+
+        try {
+            const periodLabel = getPeriodLabel();
+            const printedAt = new Date().toLocaleString('id-ID', {
+                dateStyle: 'long',
+                timeStyle: 'short',
+            });
+
+            const workbook = new ExcelJS.Workbook();
+            workbook.creator = 'SIVALDEN - Pemerintah Kota Denpasar';
+            workbook.created = new Date();
+
+            const thinBorder = {
+                top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+                left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+                bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+                right: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+            };
+
+            const applyRangeBorder = (sheet, startRow, endRow, startCol, endCol) => {
+                for (let r = startRow; r <= endRow; r += 1) {
+                    const row = sheet.getRow(r);
+                    for (let c = startCol; c <= endCol; c += 1) {
+                        row.getCell(c).border = thinBorder;
+                    }
+                }
+            };
+
+            // =========================================================================
+            // WORKSHEET 1: RINGKASAN AUDIT
+            // =========================================================================
+            const summarySheet = workbook.addWorksheet('Ringkasan Audit');
+            summarySheet.columns = [
+                { width: 8 },
+                { width: 34 },
+                { width: 18 },
+                { width: 18 },
+                { width: 38 },
+            ];
+
+            // Kop Instansi
+            summarySheet.mergeCells('A1:E1');
+            const titleCell = summarySheet.getCell('A1');
+            titleCell.value = 'SIVALDEN — PEMERINTAH KOTA DENPASAR';
+            titleCell.font = { name: 'Calibri', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+            titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF8B0F14' } };
+            titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+            summarySheet.getRow(1).height = 28;
+
+            summarySheet.mergeCells('A2:E2');
+            const subTitleCell = summarySheet.getCell('A2');
+            subTitleCell.value = 'LAPORAN REKAPITULASI SYSTEM LOGS (AUDIT TRAIL)';
+            subTitleCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF8B0F14' } };
+            subTitleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCEBEC' } };
+            subTitleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+            summarySheet.getRow(2).height = 22;
+
+            const metaRows = [
+                ['Hak Akses', 'Superadmin SIVALDEN'],
+                ['Periode Cetak Rekap', periodLabel],
+                ['Filter Aktif', activeFilterSummary],
+                ['Waktu Unduh', `${printedAt} WITA`],
+            ];
+
+            metaRows.forEach(([label, val], idx) => {
+                const rowIdx = 3 + idx;
+                summarySheet.mergeCells(`A${rowIdx}:B${rowIdx}`);
+                summarySheet.mergeCells(`C${rowIdx}:E${rowIdx}`);
+
+                const labelCell = summarySheet.getCell(`A${rowIdx}`);
+                labelCell.value = label;
+                labelCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF262626' } };
+                labelCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF9FAFB' } };
+                labelCell.alignment = { vertical: 'middle', indent: 1 };
+
+                const valCell = summarySheet.getCell(`C${rowIdx}`);
+                valCell.value = val;
+                valCell.font = {
+                    name: 'Calibri',
+                    size: 10,
+                    bold: label === 'Periode Cetak Rekap',
+                    color: { argb: label === 'Periode Cetak Rekap' ? 'FF8B0F14' : 'FF262626' },
+                };
+                valCell.alignment = { vertical: 'middle', indent: 1 };
+                summarySheet.getRow(rowIdx).height = 20;
+            });
+            applyRangeBorder(summarySheet, 1, 6, 1, 5);
+
+            // Section 1: Ringkasan Statistik
+            let cursorRow = 8;
+            summarySheet.mergeCells(`A${cursorRow}:E${cursorRow}`);
+            const sec1Header = summarySheet.getCell(`A${cursorRow}`);
+            sec1Header.value = '1. RINGKASAN STATISTIK AKTIVITAS SISTEM';
+            sec1Header.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+            sec1Header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF262626' } };
+            sec1Header.alignment = { vertical: 'middle', indent: 1 };
+            summarySheet.getRow(cursorRow).height = 22;
+
+            cursorRow += 1;
+            const sec1Cols = summarySheet.getRow(cursorRow);
+            sec1Cols.values = ['No', 'Indikator Audit', 'Jumlah', 'Porsi', 'Keterangan'];
+            sec1Cols.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF262626' } };
+            sec1Cols.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
+            sec1Cols.alignment = { vertical: 'middle', horizontal: 'center' };
+            sec1Cols.height = 20;
+
+            const statSummaryRows = [
+                [1, 'Log pada Laporan Ini', logsForExport.length, '100,0%', `Sesuai rentang ${periodLabel}`, 'FF8B0F14'],
+                [2, 'Total Log Tersedia di Sistem', Number(stats?.total ?? 0), '—', 'Seluruh riwayat activity log', 'FF262626'],
+                [3, 'Aktivitas Hari Ini', Number(stats?.today ?? 0), '—', 'Berdasarkan waktu hari ini', 'FFA66A00'],
+                [4, 'Aktivitas Admin', Number(stats?.admin ?? 0), '—', 'Catatan aktivitas oleh role Admin', 'FF1E8E3E'],
+                [5, 'Aktivitas Pegawai', Number(stats?.employee ?? 0), '—', 'Catatan aktivitas oleh role Pegawai', 'FF262626'],
+            ];
+
+            statSummaryRows.forEach(([no, label, count, share, desc, hexColor]) => {
+                cursorRow += 1;
+                const row = summarySheet.getRow(cursorRow);
+                row.values = [no, label, count, share, desc];
+                row.height = 20;
+                row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+                row.getCell(2).font = { name: 'Calibri', size: 10, bold: true, color: { argb: hexColor } };
+                row.getCell(2).alignment = { vertical: 'middle' };
+                row.getCell(3).numFmt = '#,##0';
+                row.getCell(3).font = { name: 'Calibri', size: 10, bold: true, color: { argb: hexColor } };
+                row.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
+                row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
+                row.getCell(5).alignment = { vertical: 'middle' };
+            });
+            applyRangeBorder(summarySheet, 8, cursorRow, 1, 5);
+
+            // Section 2: Distribusi Log Name
+            cursorRow += 2;
+            const sec2Start = cursorRow;
+            summarySheet.mergeCells(`A${cursorRow}:E${cursorRow}`);
+            const sec2Header = summarySheet.getCell(`A${cursorRow}`);
+            sec2Header.value = '2. DISTRIBUSI KATEGORI LOG (LOG NAME)';
+            sec2Header.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+            sec2Header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF262626' } };
+            sec2Header.alignment = { vertical: 'middle', indent: 1 };
+            summarySheet.getRow(cursorRow).height = 22;
+
+            cursorRow += 1;
+            const sec2Cols = summarySheet.getRow(cursorRow);
+            sec2Cols.values = ['No', 'Log Name', 'Jumlah', 'Proporsi', 'Keterangan'];
+            sec2Cols.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF262626' } };
+            sec2Cols.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
+            sec2Cols.alignment = { vertical: 'middle', horizontal: 'center' };
+            sec2Cols.height = 20;
+
+            recapBreakdown.byLogName.forEach((item, idx) => {
+                cursorRow += 1;
+                const row = summarySheet.getRow(cursorRow);
+                row.values = [idx + 1, item.name, item.count, item.pct, `Channel log ${item.name}`];
+                row.height = 20;
+                row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+                row.getCell(2).font = { name: 'Consolas', size: 10, bold: true };
+                row.getCell(2).alignment = { vertical: 'middle' };
+                row.getCell(3).numFmt = '#,##0';
+                row.getCell(3).font = { name: 'Calibri', size: 10, bold: true };
+                row.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
+                row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
+                row.getCell(5).alignment = { vertical: 'middle' };
+            });
+            applyRangeBorder(summarySheet, sec2Start, cursorRow, 1, 5);
+
+            // Section 3: Ringkasan Event Teratas
+            cursorRow += 2;
+            const sec3Start = cursorRow;
+            summarySheet.mergeCells(`A${cursorRow}:E${cursorRow}`);
+            const sec3Header = summarySheet.getCell(`A${cursorRow}`);
+            sec3Header.value = '3. RINGKASAN EVENT AKTIVITAS TERATAS';
+            sec3Header.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+            sec3Header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF262626' } };
+            sec3Header.alignment = { vertical: 'middle', indent: 1 };
+            summarySheet.getRow(cursorRow).height = 22;
+
+            cursorRow += 1;
+            const sec3Cols = summarySheet.getRow(cursorRow);
+            sec3Cols.values = ['No', 'Nama Event', 'Frekuensi', 'Proporsi', 'Klasifikasi Status'];
+            sec3Cols.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF262626' } };
+            sec3Cols.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
+            sec3Cols.alignment = { vertical: 'middle', horizontal: 'center' };
+            sec3Cols.height = 20;
+
+            recapBreakdown.byEvent.forEach((item, idx) => {
+                cursorRow += 1;
+                const row = summarySheet.getRow(cursorRow);
+                const statusLabel =
+                    item.tone === 'danger'
+                        ? 'Kritis / Ditolak / Dihapus'
+                        : item.tone === 'success'
+                          ? 'Berhasil / Aktif'
+                          : item.tone === 'warning'
+                            ? 'Perubahan / Ekspor'
+                            : 'Aktivitas Umum';
+                const textHex =
+                    item.tone === 'danger'
+                        ? 'FFD92020'
+                        : item.tone === 'success'
+                          ? 'FF1E8E3E'
+                          : item.tone === 'warning'
+                            ? 'FFA66A00'
+                            : 'FF525252';
+
+                row.values = [idx + 1, item.event, item.count, item.pct, statusLabel];
+                row.height = 20;
+                row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+                row.getCell(2).font = { name: 'Consolas', size: 10, bold: true, color: { argb: textHex } };
+                row.getCell(2).alignment = { vertical: 'middle' };
+                row.getCell(3).numFmt = '#,##0';
+                row.getCell(3).font = { name: 'Calibri', size: 10, bold: true };
+                row.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
+                row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
+                row.getCell(5).alignment = { vertical: 'middle' };
+            });
+            applyRangeBorder(summarySheet, sec3Start, cursorRow, 1, 5);
+
+            // =========================================================================
+            // WORKSHEET 2: RINCIAN SYSTEM LOGS (SEMUA 8 KOLOM LENGKAP)
+            // =========================================================================
+            const detailSheet = workbook.addWorksheet('Rincian System Logs');
+            detailSheet.columns = [
+                { key: 'no', width: 6 },
+                { key: 'datetime', width: 22 },
+                { key: 'log_name', width: 20 },
+                { key: 'description', width: 34 },
+                { key: 'causer', width: 28 },
+                { key: 'ip', width: 17 },
+                { key: 'user_agent', width: 38 },
+                { key: 'event', width: 18 },
+                { key: 'detail_subject', width: 26 },
+                { key: 'detail_request', width: 28 },
+                { key: 'detail_batch', width: 24 },
+                { key: 'detail_properties', width: 44 },
+            ];
+
+            detailSheet.mergeCells('A1:L1');
+            const dTitle = detailSheet.getCell('A1');
+            dTitle.value = `RINCIAN RIWAYAT SYSTEM LOGS — ${periodLabel.toUpperCase()} (${logsForExport.length} CATATAN)`;
+            dTitle.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+            dTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF8B0F14' } };
+            dTitle.alignment = { vertical: 'middle', indent: 1 };
+            detailSheet.getRow(1).height = 26;
+
+            detailSheet.mergeCells('A2:L2');
+            const dSub = detailSheet.getCell('A2');
+            dSub.value = `SIVALDEN Pemerintah Kota Denpasar · Filter: ${activeFilterSummary} · Dicetak: ${printedAt} WITA`;
+            dSub.font = { name: 'Calibri', size: 9, italic: true, color: { argb: 'FF525252' } };
+            dSub.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCEBEC' } };
+            dSub.alignment = { vertical: 'middle', indent: 1 };
+            detailSheet.getRow(2).height = 20;
+
+            const headerRow = detailSheet.getRow(4);
+            headerRow.values = [
+                'No',
+                'DateTime',
+                'Log Name',
+                'Description',
+                'Causer (Pelaku & Role)',
+                'IP Address',
+                'User Agent',
+                'Event',
+                'Detail: Subject & Log ID',
+                'Detail: Method & Route',
+                'Detail: Batch & Updated At',
+                'Detail: Properties (JSON)',
+            ];
+            headerRow.height = 24;
+            headerRow.eachCell((cell) => {
+                cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF262626' } };
+                cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                cell.border = thinBorder;
+            });
+
+            logsForExport.forEach((log, idx) => {
+                const rowIndex = 5 + idx;
+                const row = detailSheet.getRow(rowIndex);
+                const tone = getEventTone(log.event);
+
+                const causerFull = [
+                    `${log.causer_name || 'Sistem'} (${log.causer_role || '—'})`,
+                    `${log.causer_type || '—'} · ID: ${log.causer_id ?? '—'}`,
+                ].join('\n');
+
+                const subjectDetail = [
+                    `Log ID: ${log.id ?? '—'}`,
+                    `Subject Type: ${log.subject_type || '—'}`,
+                    `Subject ID: ${log.subject_id ?? '—'}`,
+                ].join('\n');
+
+                const requestDetail = [
+                    `Method: ${log.properties?.method || '—'}`,
+                    `Route: ${log.properties?.route || '—'}`,
+                ].join('\n');
+
+                const batchDetail = [
+                    `Batch UUID: ${log.batch_uuid || '—'}`,
+                    `Updated: ${formatDateTime(log.updated_at)}`,
+                ].join('\n');
+
+                row.values = [
+                    idx + 1,
+                    formatDateTime(log.created_at),
+                    log.log_name || 'default',
+                    log.description || 'Tidak ada deskripsi',
+                    causerFull,
+                    log.properties?.ip || '—',
+                    log.properties?.user_agent || 'Tidak tersedia',
+                    log.event || '—',
+                    subjectDetail,
+                    requestDetail,
+                    batchDetail,
+                    JSON.stringify(log.properties || {}),
+                ];
+
+                const bgHex = idx % 2 === 0 ? 'FFFFFFFF' : 'FFF9FAFB';
+                const eventTextHex =
+                    tone === 'danger'
+                        ? 'FFD92020'
+                        : tone === 'success'
+                          ? 'FF1E8E3E'
+                          : tone === 'warning'
+                            ? 'FFA66A00'
+                            : 'FF525252';
+                const eventBgHex =
+                    tone === 'danger'
+                        ? 'FFFCEBEC'
+                        : tone === 'success'
+                          ? 'FFE6F4EA'
+                          : tone === 'warning'
+                            ? 'FFFFF4D6'
+                            : 'FFF3F4F6';
+
+                row.eachCell((cell, colNumber) => {
+                    cell.border = thinBorder;
+                    cell.alignment = {
+                        vertical: 'top',
+                        horizontal: colNumber === 1 || colNumber === 8 ? 'center' : 'left',
+                        wrapText: true,
+                    };
+
+                    if (colNumber === 8) {
+                        cell.font = { name: 'Consolas', size: 9, bold: true, color: { argb: eventTextHex } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: eventBgHex } };
+                    } else {
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bgHex } };
+                        if ([3, 6, 12].includes(colNumber)) {
+                            cell.font = { name: 'Consolas', size: 9, color: { argb: 'FF262626' } };
+                        } else if (colNumber === 4) {
+                            cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF262626' } };
+                        } else {
+                            cell.font = { name: 'Calibri', size: 9, color: { argb: 'FF262626' } };
+                        }
+                    }
+                });
+            });
+
+            detailSheet.views = [{ state: 'frozen', ySplit: 4 }];
+            detailSheet.autoFilter = {
+                from: { row: 4, column: 1 },
+                to: { row: 4, column: 12 },
+            };
+
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            });
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            const dateStamp = new Date().toISOString().slice(0, 10);
+
+            anchor.href = url;
+            anchor.download = `sivalden-rekap-system-logs-${exportPeriod}-${dateStamp}.xlsx`;
+            document.body.appendChild(anchor);
+            anchor.click();
+            anchor.remove();
+            URL.revokeObjectURL(url);
+
+            setShowExportModal(false);
+            setToast({
+                id: Date.now(),
+                type: 'success',
+                message: `Rekap System Logs Excel (.xlsx) periode ${periodLabel} berhasil diunduh.`,
+            });
+        } catch (error) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: 'Gagal membuat file Excel (.xlsx). Pastikan package exceljs terpasang.',
+            });
+        } finally {
+            setExportingFormat(null);
+        }
+    };
+
+    // --- 3. EXPORT PDF (A4 LANDSCAPE LENGKAP SEMUA 8 KOLOM + LOGO.WEBP) ---
+    const exportPDF = async () => {
+        if (logsForExport.length === 0) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: `Tidak ada data log pada rentang "${getPeriodLabel()}".`,
+            });
+            return;
+        }
+
+        const periodLabel = getPeriodLabel();
+        const printedAt = new Date().toLocaleString('id-ID', {
+            dateStyle: 'long',
+            timeStyle: 'short',
+        });
+        const logoUrl = `${window.location.origin}/assets/logo.webp`;
+
+        const logNameRowsHtml = recapBreakdown.byLogName
+            .map(
+                (item, idx) => `
+                <tr>
+                    <td class="center">${idx + 1}</td>
+                    <td class="mono bold">${escapeHtml(item.name)}</td>
+                    <td class="right bold">${item.count.toLocaleString('id-ID')}</td>
+                    <td class="right muted">${item.pct}</td>
+                </tr>
+            `
+            )
+            .join('');
+
+        const eventRowsHtml = recapBreakdown.byEvent
+            .map(
+                (item, idx) => `
+                <tr>
+                    <td class="center">${idx + 1}</td>
+                    <td><span class="badge badge-${item.tone}">${escapeHtml(item.event)}</span></td>
+                    <td class="right bold">${item.count.toLocaleString('id-ID')}</td>
+                    <td class="right muted">${item.pct}</td>
+                </tr>
+            `
+            )
+            .join('');
+
+        const detailRowsHtml = logsForExport
+            .map((log, idx) => {
+                const tone = getEventTone(log.event);
+                const routeInfo = [log.properties?.method, log.properties?.route].filter(Boolean).join(' ') || '—';
+
+                return `
+                <tr>
+                    <td class="center">${idx + 1}</td>
+                    <td>
+                        <div class="bold">${escapeHtml(formatDateTime(log.created_at))}</div>
+                        <div class="sub">Upd: ${escapeHtml(formatDateTime(log.updated_at))}</div>
+                    </td>
+                    <td class="mono">${escapeHtml(log.log_name || 'default')}</td>
+                    <td class="bold">${escapeHtml(log.description || 'Tidak ada deskripsi')}</td>
+                    <td>
+                        <div class="bold">${escapeHtml(log.causer_name || '—')}</div>
+                        <div class="sub">${escapeHtml(log.causer_role || '—')} · ID ${escapeHtml(log.causer_id ?? '—')}</div>
+                        <div class="sub mono">${escapeHtml(log.causer_type || '—')}</div>
+                    </td>
+                    <td class="mono">${escapeHtml(log.properties?.ip || '—')}</td>
+                    <td class="ua-cell">${escapeHtml(log.properties?.user_agent || 'Tidak tersedia')}</td>
+                    <td class="center">
+                        <span class="badge badge-${tone}">${escapeHtml(log.event || '—')}</span>
+                    </td>
+                    <td class="detail-cell">
+                        <div><strong>ID:</strong> ${escapeHtml(log.id ?? '—')} · <strong>Subj:</strong> ${escapeHtml(log.subject_type || '—')} (${escapeHtml(log.subject_id ?? '—')})</div>
+                        <div><strong>Req:</strong> ${escapeHtml(routeInfo)}</div>
+                        ${log.batch_uuid ? `<div><strong>Batch:</strong> ${escapeHtml(log.batch_uuid)}</div>` : ''}
+                        <div class="props-box">${escapeHtml(JSON.stringify(log.properties || {}))}</div>
+                    </td>
+                </tr>
+            `;
+            })
+            .join('');
+
+        const printHtml = `
+            <!DOCTYPE html>
+            <html lang="id">
+            <head>
+                <meta charset="utf-8" />
+                <title>Rekapitulasi System Logs</title>
+                <style>
+                    @page { size: A4 landscape; margin: 10mm; }
+                    * { box-sizing: border-box; margin: 0; padding: 0; }
+                    body {
+                        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+                        color: #262626;
+                        font-size: 8.5pt;
+                        line-height: 1.38;
+                        -webkit-print-color-adjust: exact;
+                        print-color-adjust: exact;
+                    }
+                    .kop {
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        border-bottom: 3px solid #8B0F14;
+                        padding-bottom: 8px;
+                        margin-bottom: 10px;
+                    }
+                    .kop-brand { display: flex; align-items: center; gap: 10px; }
+                    .kop-logo {
+                        width: 42px;
+                        height: 42px;
+                        object-fit: contain;
+                        flex-shrink: 0;
+                    }
+                    .kop-title { font-size: 12pt; font-weight: 800; color: #262626; }
+                    .kop-sub { font-size: 7.5pt; color: #7F8C8D; }
+                    .kop-meta { text-align: right; font-size: 7.5pt; color: #525252; }
+
+                    .report-header {
+                        background: #F9FAFB;
+                        border: 1px solid #E5E7EB;
+                        border-left: 4px solid #8B0F14;
+                        border-radius: 6px;
+                        padding: 7px 12px;
+                        margin-bottom: 10px;
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                    }
+                    .report-header h1 { font-size: 10.5pt; font-weight: 800; color: #262626; }
+                    .report-header p { font-size: 7.5pt; color: #7F8C8D; margin-top: 2px; }
+
+                    .stats-grid {
+                        display: grid;
+                        grid-template-columns: repeat(4, 1fr);
+                        gap: 8px;
+                        margin-bottom: 12px;
+                    }
+                    .stat-box {
+                        border: 1px solid #E5E7EB;
+                        border-radius: 7px;
+                        padding: 7px 10px;
+                        background: #FFFFFF;
+                    }
+                    .stat-label { font-size: 6.5pt; font-weight: 700; text-transform: uppercase; color: #7F8C8D; letter-spacing: 0.04em; }
+                    .stat-val { font-size: 13pt; font-weight: 800; margin-top: 2px; }
+                    .stat-desc { font-size: 7pt; color: #7F8C8D; margin-top: 1px; }
+                    .text-maroon { color: #8B0F14; }
+                    .text-amber { color: #A66A00; }
+                    .text-green { color: #1E8E3E; }
+
+                    .two-col {
+                        display: grid;
+                        grid-template-columns: 1fr 1fr;
+                        gap: 10px;
+                        margin-bottom: 12px;
+                        align-items: start;
+                    }
+                    .section-title {
+                        font-size: 8pt;
+                        font-weight: 800;
+                        text-transform: uppercase;
+                        letter-spacing: 0.04em;
+                        color: #262626;
+                        margin-bottom: 4px;
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        font-size: 7.5pt;
+                    }
+                    table.detail-table {
+                        table-layout: fixed;
+                        font-size: 7pt;
+                    }
+                    th {
+                        background: #8B0F14;
+                        color: #FFFFFF;
+                        font-weight: 700;
+                        text-align: left;
+                        padding: 5px 5px;
+                        border: 1px solid #8B0F14;
+                        font-size: 6.8pt;
+                        text-transform: uppercase;
+                        letter-spacing: 0.02em;
+                    }
+                    th.center, td.center { text-align: center; }
+                    th.right, td.right { text-align: right; }
+                    td {
+                        padding: 4.5px 5px;
+                        border: 1px solid #E5E7EB;
+                        vertical-align: top;
+                        overflow-wrap: anywhere;
+                        word-break: break-word;
+                    }
+                    tbody tr:nth-child(even) { background: #F9FAFB; }
+                    .bold { font-weight: 700; }
+                    .mono { font-family: Consolas, 'Courier New', monospace; }
+                    .sub { font-size: 6.3pt; color: #7F8C8D; margin-top: 1px; }
+                    .muted { color: #7F8C8D; }
+                    .ua-cell { font-size: 6.3pt; color: #525252; line-height: 1.3; }
+                    .detail-cell { font-size: 6.3pt; line-height: 1.32; }
+                    .props-box {
+                        margin-top: 2px;
+                        padding: 2px 4px;
+                        background: #F3F4F6;
+                        border-radius: 3px;
+                        font-family: Consolas, monospace;
+                        font-size: 5.8pt;
+                        color: #525252;
+                    }
+
+                    .badge {
+                        display: inline-block;
+                        padding: 1.5px 5px;
+                        border-radius: 9999px;
+                        font-family: Consolas, monospace;
+                        font-size: 6.3pt;
+                        font-weight: 700;
+                    }
+                    .badge-danger { background: #FCEBEC; color: #D92020; border: 1px solid #D92020; }
+                    .badge-success { background: #E6F4EA; color: #1E8E3E; border: 1px solid #1E8E3E; }
+                    .badge-warning { background: #FFF4D6; color: #A66A00; border: 1px solid #A66A00; }
+                    .badge-neutral { background: #F3F4F6; color: #525252; border: 1px solid #D1D5DB; }
+
+                    .footer {
+                        margin-top: 12px;
+                        padding-top: 6px;
+                        border-top: 1px solid #E5E7EB;
+                        display: flex;
+                        justify-content: space-between;
+                        font-size: 7pt;
+                        color: #7F8C8D;
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="kop">
+                    <div class="kop-brand">
+                        <img src="${escapeHtml(logoUrl)}" alt="Logo SIVALDEN" class="kop-logo" />
+                        <div>
+                            <div class="kop-title">SIVALDEN</div>
+                            <div class="kop-sub">Sistem Validasi Dokumen Elektronik · Pemerintah Kota Denpasar</div>
+                        </div>
+                    </div>
+                    <div class="kop-meta">
+                        <div><strong>Role:</strong> Superadmin SIVALDEN</div>
+                        <div><strong>Dicetak:</strong> ${escapeHtml(printedAt)} WITA</div>
+                    </div>
+                </div>
+
+                <div class="report-header">
+                    <div>
+                        <h1>Laporan Rekapitulasi System Logs (Audit Trail)</h1>
+                        <p>Periode Cetak: <strong>${escapeHtml(periodLabel)}</strong> · Filter: ${escapeHtml(activeFilterSummary)}</p>
+                    </div>
+                    <div style="font-size: 8pt; color: #8B0F14; font-weight: 700;">
+                        Total ${logsForExport.length} Catatan Log
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-label">Log pada Laporan</div>
+                        <div class="stat-val text-maroon">${logsForExport.length.toLocaleString('id-ID')}</div>
+                        <div class="stat-desc">Rentang ${escapeHtml(periodLabel)}</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Aktivitas Hari Ini</div>
+                        <div class="stat-val text-amber">${formatNumber(stats?.today)}</div>
+                        <div class="stat-desc">Berdasarkan waktu hari ini</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Aktivitas Admin</div>
+                        <div class="stat-val text-green">${formatNumber(stats?.admin)}</div>
+                        <div class="stat-desc">Catatan oleh role Admin</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Aktivitas Pegawai</div>
+                        <div class="stat-val">${formatNumber(stats?.employee)}</div>
+                        <div class="stat-desc">Catatan oleh role Pegawai</div>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <div>
+                        <div class="section-title">Distribusi Kategori Log (Log Name)</div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th class="center" style="width: 28px;">No</th>
+                                    <th>Log Name</th>
+                                    <th class="right">Jumlah</th>
+                                    <th class="right">Porsi</th>
+                                </tr>
+                            </thead>
+                            <tbody>${logNameRowsHtml}</tbody>
+                        </table>
+                    </div>
+
+                    <div>
+                        <div class="section-title">Ringkasan Event Aktivitas</div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th class="center" style="width: 28px;">No</th>
+                                    <th>Event</th>
+                                    <th class="right">Jumlah</th>
+                                    <th class="right">Porsi</th>
+                                </tr>
+                            </thead>
+                            <tbody>${eventRowsHtml}</tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="section-title">Rincian Riwayat Activity Log (Lengkap)</div>
+                    <table class="detail-table">
+                        <thead>
+                            <tr>
+                                <th class="center" style="width: 3%;">No</th>
+                                <th style="width: 10%;">DateTime</th>
+                                <th style="width: 8%;">Log Name</th>
+                                <th style="width: 13%;">Description</th>
+                                <th style="width: 11%;">Causer</th>
+                                <th style="width: 8%;">IP Address</th>
+                                <th style="width: 15%;">User Agent</th>
+                                <th class="center" style="width: 8%;">Event</th>
+                                <th style="width: 24%;">Detail (Subject, Request & Properties)</th>
+                            </tr>
+                        </thead>
+                        <tbody>${detailRowsHtml}</tbody>
+                    </table>
+                </div>
+
+                <div class="footer">
+                    <span>Dokumen audit log ini dihasilkan secara otomatis oleh sistem SIVALDEN.</span>
+                    <span>Dinas Komunikasi, Informatika dan Statistik Kota Denpasar</span>
+                </div>
+            </body>
+            </html>
+        `;
+
+        setExportingFormat('pdf');
+        setShowExportModal(false);
+
+        const EXPORT_ROOT_ID = 'sivalden-pdf-export-temp';
+        let hostElement = null;
+        let overlayStyle = null;
+
+        try {
+            // Import dinamis agar library hanya dimuat saat ekspor PDF digunakan.
+            const html2pdfModule = await import('html2pdf.js');
+            const html2pdf = html2pdfModule.default || html2pdfModule;
+
+            const parsedHtml = new DOMParser().parseFromString(printHtml, 'text/html');
+
+            // Host: dipindah jauh di luar layar. Posisi fixed hanya di host,
+            // jadi tidak ikut ter-clone oleh html2pdf.
+            hostElement = document.createElement('div');
+            hostElement.setAttribute('aria-hidden', 'true');
+            hostElement.style.cssText =
+                'position:fixed;left:-10000px;top:0;width:277mm;pointer-events:none;';
+
+            // Elemen yang diberikan ke html2pdf: block biasa, tanpa position fixed.
+            const reportElement = document.createElement('div');
+            reportElement.id = EXPORT_ROOT_ID;
+            reportElement.style.cssText = 'width:277mm;background:#FFFFFF;';
+
+            // CSS laporan di-scope ke #sivalden-pdf-export-temp supaya tidak
+            // menimpa th/td/table/body milik halaman System Logs.
+            const reportStyle = document.createElement('style');
+            reportStyle.textContent = Array.from(parsedHtml.querySelectorAll('style'))
+                .map((styleNode) => scopePdfCss(styleNode.textContent, `#${EXPORT_ROOT_ID}`))
+                .join('\n');
+            reportElement.appendChild(reportStyle);
+
+            const reportBody = document.createElement('div');
+            reportBody.innerHTML = parsedHtml.body.innerHTML;
+            reportElement.appendChild(reportBody);
+
+            hostElement.appendChild(reportElement);
+            document.body.appendChild(hostElement);
+
+            // Sembunyikan overlay bawaan html2pdf (hanya efek visual di layar,
+            // tidak memengaruhi hasil render ke PDF).
+            overlayStyle = document.createElement('style');
+            overlayStyle.textContent =
+                '.html2pdf__overlay{opacity:0!important;pointer-events:none!important;}';
+            document.head.appendChild(overlayStyle);
+
+            // Tunggu logo selesai dimuat sebelum proses konversi.
+            const logoImg = reportElement.querySelector('.kop-logo');
+            if (logoImg && !logoImg.complete) {
+                await new Promise((resolve) => {
+                    logoImg.onload = resolve;
+                    logoImg.onerror = resolve;
+                    window.setTimeout(resolve, 2000);
+                });
+            }
+
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            await html2pdf()
+                .set({
+                    margin: 10,
+                    filename: `sivalden-system-logs-${exportPeriod}-${dateStamp}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: '#FFFFFF',
+                        logging: false,
+                    },
+                    jsPDF: {
+                        unit: 'mm',
+                        format: 'a4',
+                        orientation: 'landscape',
+                    },
+                    pagebreak: {
+                        mode: ['css', 'legacy'],
+                        avoid: ['tr'],
+                    },
+                })
+                .from(reportElement)
+                .save();
+        } catch (error) {
+            // Error hanya dicatat di console, tanpa toast merah.
+            console.error('Proses ekspor PDF mengalami error:', error);
+        } finally {
+            if (hostElement) hostElement.remove();
+            if (overlayStyle) overlayStyle.remove();
+            setExportingFormat(null);
+        }
     };
 
     const selectClass =
@@ -705,7 +1704,7 @@ export default function SystemLogsIndex({
 
                     {/* Log table */}
                     <section className="mt-8 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-shadow duration-200 hover:shadow-md">
-                        {/* Header Tabel, Search Bar, dan Tombol Ekspor CSV */}
+                        {/* Header Tabel, Search Bar, dan Tombol Cetak/Ekspor */}
                         <div className="flex min-w-0 flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-6">
                             <div className="min-w-0">
                                 <h2 className="font-montserrat text-base font-bold text-[#262626]">
@@ -717,7 +1716,7 @@ export default function SystemLogsIndex({
                                 </p>
                             </div>
 
-                            {/* Search + Ekspor CSV */}
+                            {/* Search + Cetak & Ekspor Rekap */}
                             <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
                                 <div className="relative w-full min-w-0 sm:w-64 lg:w-72">
                                     <svg
@@ -742,24 +1741,12 @@ export default function SystemLogsIndex({
 
                                 <button
                                     type="button"
-                                    onClick={exportCSV}
-                                    disabled={paginatedLogs.length === 0 || isLoading}
-                                    className="inline-flex h-[38px] w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                                    onClick={handleOpenExportModal}
+                                    disabled={sourceLogsForExport.length === 0 || isLoading}
+                                    className="inline-flex h-[38px] w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                                 >
-                                    <svg
-                                        className="h-4 w-4"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                        stroke="currentColor"
-                                        strokeWidth={2}
-                                    >
-                                        <path
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"
-                                        />
-                                    </svg>
-                                    Ekspor CSV
+                                    <DownloadIcon />
+                                    Cetak / Ekspor
                                 </button>
                             </div>
                         </div>
@@ -767,7 +1754,7 @@ export default function SystemLogsIndex({
                         {/* Filter Bar */}
                         <div className="flex flex-col gap-3 border-b border-[#E5E7EB] bg-[#FAFAFA] px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center">
-                                <div className="relative w-full min-w-0 lg:w-44">
+                                <div className="relative w-full min-w-0 lg:w-48">
                                     <select
                                         value={logNameFilter}
                                         onChange={(event) => handleDropdownChange('log_name', event.target.value)}
@@ -1068,6 +2055,229 @@ export default function SystemLogsIndex({
                 </div>
             </div>
 
+            {/* MODAL CETAK REKAP SYSTEM LOGS (EXCEL .XLSX, PDF, CSV) */}
+            <AnimatedModal
+                isOpen={showExportModal}
+                disabled={isExporting}
+                maxWidthClass="max-w-lg"
+                onClose={() => setShowExportModal(false)}
+            >
+                {/* Header Modal */}
+                <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
+                    <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14]">
+                            <DownloadIcon />
+                        </div>
+                        <div>
+                            <h3 className="font-montserrat text-base font-bold text-[#262626]">
+                                Cetak & Unduh Rekap System Logs
+                            </h3>
+                            <p className="mt-0.5 text-xs text-[#7F8C8D]">
+                                Tentukan rentang waktu audit dan pilih format berkas unduhan.
+                            </p>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => setShowExportModal(false)}
+                        disabled={isExporting}
+                        aria-label="Tutup modal cetak rekap"
+                        className="rounded-lg p-1.5 text-[#7F8C8D] transition duration-200 hover:bg-[#F5F5F5] hover:text-[#262626] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                        <CloseIcon />
+                    </button>
+                </div>
+
+                {/* Pilihan Rentang Waktu Cetak */}
+                <div className="mt-4">
+                    <label className="block font-montserrat text-xs font-bold text-[#262626]">
+                        Rentang Waktu Rekap
+                    </label>
+                    <div
+                        role="radiogroup"
+                        aria-label="Rentang Waktu Rekap"
+                        className="relative mt-2 grid grid-cols-3 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-1"
+                    >
+                        {/* Sliding Indicator (konsisten maroon SIVALDEN) */}
+                        <div
+                            aria-hidden="true"
+                            style={{
+                                width: 'calc((100% - 0.5rem) / 3)',
+                                transform: `translateX(${activePeriodIndex * 100}%)`,
+                            }}
+                            className={`pointer-events-none absolute bottom-1 left-1 top-1 rounded-lg bg-[#8B0F14] shadow-sm transform-gpu transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                                isExporting ? 'opacity-60' : 'opacity-100'
+                            }`}
+                        />
+
+                        {EXPORT_PERIOD_OPTIONS.map((option) => {
+                            const isSelected = exportPeriod === option.value;
+                            return (
+                                <button
+                                    key={option.value}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={isSelected}
+                                    disabled={isExporting}
+                                    onClick={() => setExportPeriod(option.value)}
+                                    className={`relative z-10 whitespace-nowrap rounded-lg px-2 py-2 text-center text-[11px] font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B0F14]/40 disabled:cursor-not-allowed disabled:opacity-50 sm:text-xs ${
+                                        isSelected
+                                            ? 'text-white'
+                                            : 'text-[#525252] hover:text-[#262626]'
+                                    }`}
+                                >
+                                    {option.label}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* Ringkasan Parameter Audit */}
+                <div className="mt-4 space-y-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-xs">
+                    <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+                        <span className="text-[#7F8C8D]">Periode Rekap</span>
+                        <span className="font-semibold text-[#8B0F14] transition-colors duration-200">
+                            {getPeriodLabel()}
+                        </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+                        <span className="text-[#7F8C8D]">Filter Tabel</span>
+                        <span className="max-w-[240px] truncate font-medium text-[#262626]" title={activeFilterSummary}>
+                            {activeFilterSummary}
+                        </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-[#7F8C8D]">Catatan Log Siap Cetak</span>
+                        <span
+                            className={`font-mono font-semibold transition-colors duration-200 ${
+                                logsForExport.length === 0 ? 'text-[#D92020]' : 'text-[#262626]'
+                            }`}
+                        >
+                            {formatNumber(logsForExport.length)} log
+                        </span>
+                    </div>
+                </div>
+
+                {/* Pilihan Format Unduhan (Excel .xlsx, PDF, CSV) */}
+                <div className="mt-4 space-y-2.5">
+                    {/* Opsi Excel .xlsx (Hijau) */}
+                    <div className="group flex flex-col gap-3 rounded-xl border border-[#1E8E3E]/25 bg-[#E6F4EA]/40 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1E8E3E]/40 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E6F4EA] text-[#1E8E3E] transition-transform duration-200 group-hover:scale-105">
+                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M3 14h18M9 4v16M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" />
+                                </svg>
+                            </div>
+                            <div className="min-w-0">
+                                <p className="font-montserrat text-xs font-bold text-[#262626]">
+                                    Microsoft Excel (.xlsx)
+                                </p>
+                                <p className="mt-0.5 text-[11px] leading-4 text-[#525252]">
+                                    Format native .xlsx (2 sheet) lengkap dengan DateTime, Log Name, Description, Causer, IP, User Agent, Event & Detail.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={exportExcel}
+                            disabled={isExporting}
+                            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#1E8E3E] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#166E2E] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {exportingFormat === 'excel' ? (
+                                <>
+                                    <LoadingIcon className="h-4 w-4 text-white" />
+                                    Memproses...
+                                </>
+                            ) : (
+                                <>
+                                    <DownloadIcon />
+                                    Excel
+                                </>
+                            )}
+                        </button>
+                    </div>
+
+                    {/* Opsi PDF (Merah SIVALDEN) */}
+                    <div className="group flex flex-col gap-3 rounded-xl border border-[#8B0F14]/20 bg-[#FCEBEC]/40 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B0F14]/40 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FCEBEC] text-[#8B0F14] transition-transform duration-200 group-hover:scale-105">
+                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                </svg>
+                            </div>
+                            <div className="min-w-0">
+                                <p className="font-montserrat text-xs font-bold text-[#262626]">
+                                    Dokumen PDF (.pdf)
+                                </p>
+                                <p className="mt-0.5 text-[11px] leading-4 text-[#525252]">
+                                    Laporan audit siap cetak A4 Landscape mencakup semua kolom & rincian metadata log.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={exportPDF}
+                            disabled={isExporting}
+                            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#8B0F14] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {exportingFormat === 'pdf' ? (
+                                <>
+                                    <LoadingIcon className="h-4 w-4 text-white" />
+                                    Memproses...
+                                </>
+                            ) : (
+                                <>
+                                    <DownloadIcon />
+                                    PDF
+                                </>
+                            )}
+                        </button>
+                    </div>
+
+                    {/* Opsi CSV (Netral Gelap) */}
+                    <div className="group flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D1D5DB] hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E5E7EB]/70 text-[#262626] transition-transform duration-200 group-hover:scale-105">
+                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 10h16M4 14h10M4 18h7" />
+                                </svg>
+                            </div>
+                            <div className="min-w-0">
+                                <p className="font-montserrat text-xs font-bold text-[#262626]">
+                                    Data Mentah CSV (.csv)
+                                </p>
+                                <p className="mt-0.5 text-[11px] leading-4 text-[#525252]">
+                                    Seluruh kolom Spatie Activity Log termasuk User Agent, JSON properties, dan detail lengkap.
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={exportCSV}
+                            disabled={isExporting}
+                            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#262626] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#171717] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            <DownloadIcon />
+                            CSV
+                        </button>
+                    </div>
+                </div>
+
+                {/* Footer Modal */}
+                <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">
+                    <button
+                        type="button"
+                        onClick={() => setShowExportModal(false)}
+                        disabled={isExporting}
+                        className="w-full rounded-lg border border-[#E5E7EB] bg-white px-5 py-2.5 text-xs font-semibold text-[#525252] transition duration-200 hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+                    >
+                        Batal
+                    </button>
+                </div>
+            </AnimatedModal>
+
             {/* DETAIL MODAL */}
             <AnimatedModal
                 isOpen={Boolean(selectedLog)}
@@ -1092,7 +2302,7 @@ export default function SystemLogsIndex({
                                 type="button"
                                 onClick={() => setSelectedLog(null)}
                                 aria-label="Tutup detail"
-                                className="rounded-lg p-1.5 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626]"
+                                className="rounded-lg p-1.5 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626] active:scale-95"
                             >
                                 <CloseIcon />
                             </button>

@@ -1,71 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { PageHeader } from '@/Components/AdminUI';
-
-const INITIAL_DOCUMENTS = [
-    {
-        id: 1,
-        document_number: 'DOC-2026-1101',
-        title: 'SK Tim Pelaksana Pekan Statistik 2026',
-        category_name: 'Surat Keputusan (SK)',
-        signer_name: 'I Made Surya Pratama',
-        signed_at: '2026-11-12T09:15:00',
-        is_revoked: false,
-        revoked_at: null,
-        revoked_by: null,
-        revoke_reason: null,
-    },
-    {
-        id: 2,
-        document_number: 'DOC-2026-1102',
-        title: 'BAST Dataset Sektoral Triwulan III',
-        category_name: 'Berita Acara Serah Terima (BAST)',
-        signer_name: 'Ni Luh Putu Ayu Wulandari',
-        signed_at: '2026-11-14T13:40:00',
-        is_revoked: false,
-        revoked_at: null,
-        revoked_by: null,
-        revoke_reason: null,
-    },
-    {
-        id: 3,
-        document_number: 'DOC-2026-1103',
-        title: 'Nota Dinas Permintaan Verifikasi Metadata',
-        category_name: 'Nota Dinas',
-        signer_name: 'I Wayan Gede Darmawan',
-        signed_at: '2026-11-15T10:05:00',
-        is_revoked: false,
-        revoked_at: null,
-        revoked_by: null,
-        revoke_reason: null,
-    },
-    {
-        id: 4,
-        document_number: 'DOC-2026-1104',
-        title: 'Surat Tugas Pendampingan Satu Data Award',
-        category_name: 'Surat Tugas',
-        signer_name: 'I Made Surya Pratama',
-        signed_at: '2026-11-17T08:50:00',
-        is_revoked: false,
-        revoked_at: null,
-        revoked_by: null,
-        revoke_reason: null,
-    },
-    {
-        id: 5,
-        document_number: 'DOC-2026-1089',
-        title: 'Surat Tugas Workshop ROPA & DPIA (Revisi)',
-        category_name: 'Surat Tugas',
-        signer_name: 'Ni Luh Putu Ayu Wulandari',
-        signed_at: '2026-10-28T11:20:00',
-        is_revoked: true,
-        revoked_at: '2026-10-29T14:10:00',
-        revoked_by: 'Admin Bidang',
-        revoke_reason: 'Terdapat kesalahan tanggal pelaksanaan dan daftar peserta pada lampiran dokumen.',
-    },
-];
 
 const NAV_DIRECTION_KEY = 'sivalden_doc_mgmt_nav_dir';
 
@@ -353,10 +290,9 @@ function ActionButton({ document, isOpen = false, onClick }) {
     );
 }
 
-function DocumentRevocationsIndex({ bidang: propBidang = null }) {
-    const { auth } = usePage().props;
+function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null }) {
+    const { auth, flash } = usePage().props;
     const bidang = propBidang || auth?.user?.bidang || auth?.user?.division || 'Bidang Statistik';
-    const currentAdminName = auth?.user?.name || 'Admin Bidang';
 
     const [slideDirection] = useState(() => {
         if (typeof window === 'undefined') return 'neutral';
@@ -366,7 +302,6 @@ function DocumentRevocationsIndex({ bidang: propBidang = null }) {
     });
     const [isEntered, setIsEntered] = useState(false);
 
-    const [documents, setDocuments] = useState(INITIAL_DOCUMENTS);
     const [mounted, setMounted] = useState(false);
     const [toast, setToast] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
@@ -411,6 +346,22 @@ function DocumentRevocationsIndex({ bidang: propBidang = null }) {
             window.cancelAnimationFrame(tabFrameRef.current.frame2);
         };
     }, []);
+
+    useEffect(() => {
+        if (flash?.success) {
+            setToast({
+                id: Date.now(),
+                type: 'success',
+                message: flash.success,
+            });
+        } else if (flash?.error) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: flash.error,
+            });
+        }
+    }, [flash]);
 
     useEffect(() => {
         if (!toast || toast.type === 'loading') return;
@@ -549,38 +500,35 @@ function DocumentRevocationsIndex({ bidang: propBidang = null }) {
         }
 
         setProcessing(true);
+        setRevokeError('');
         setToast({
             id: Date.now(),
             type: 'loading',
             message: `Sedang mencabut validitas dokumen ${selectedDocument.document_number}...`,
         });
 
-        window.setTimeout(() => {
-            setDocuments((prev) =>
-                prev.map((doc) =>
-                    doc.id === selectedDocument.id
-                        ? {
-                              ...doc,
-                              is_revoked: true,
-                              revoked_at: new Date().toISOString(),
-                              revoked_by: currentAdminName,
-                              revoke_reason: trimmedReason,
-                          }
-                        : doc
-                )
-            );
-
-            setToast({
-                id: Date.now(),
-                type: 'success',
-                message: `Validitas tanda tangan dokumen ${selectedDocument.document_number} berhasil dicabut.`,
-            });
-
-            setProcessing(false);
-            setShowRevokeModal(false);
-            setSelectedDocument(null);
-            setRevokeReason('');
-        }, 450);
+        router.patch(
+            route('admin.document-management.revocations.revocation', selectedDocument.id),
+            { revoke_reason: trimmedReason },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setShowRevokeModal(false);
+                    setSelectedDocument(null);
+                    setRevokeReason('');
+                },
+                onError: (errors) => {
+                    const errorMessage = errors.revoke_reason || 'Gagal mencabut validitas dokumen.';
+                    setRevokeError(errorMessage);
+                    setToast({
+                        id: Date.now(),
+                        type: 'error',
+                        message: errorMessage,
+                    });
+                },
+                onFinish: () => setProcessing(false),
+            }
+        );
     };
 
     return (

@@ -12,6 +12,8 @@ use App\Http\Controllers\Superadmin\SystemLogController as SuperadminSystemLogsC
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\EmployeeManagementController as AdminEmployeeManagementController;
 use App\Http\Controllers\Employee\DashboardController as EmployeeDashboardController;
+use App\Http\Controllers\Admin\DocumentCategoryController as AdminDocumentCategoryController;
+use App\Http\Controllers\Admin\DocumentRevocationController as AdminDocumentRevocationController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -64,23 +66,24 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::delete('/admin/employee-management/{employee}', [AdminEmployeeManagementController::class, 'destroy'])->name('admin.employee-management.destroy');
     
     
+    // Document Management
     Route::prefix('admin/document-management')
-    ->name('admin.document-management.')
-    ->group(function () {
-        // Redirect URL induk dari sidebar ke halaman kategori
-        Route::redirect('/', '/admin/document-management/categories')->name('index');
+        ->name('admin.document-management.')
+        ->group(function () {
+            Route::redirect('/', '/admin/document-management/categories')->name('index');
 
-        Route::get('/categories', function () {
-            return inertia('Admin/DocumentManagement/Categories/Index');
-        })->name('categories.index');
+            // Categories
+            Route::get('/categories', [AdminDocumentCategoryController::class, 'index'])->name('categories.index');
+            Route::post('/categories', [AdminDocumentCategoryController::class, 'store'])->name('categories.store');
+            Route::put('/categories/{category}', [AdminDocumentCategoryController::class, 'update'])->name('categories.update');
+            Route::delete('/categories/{category}', [AdminDocumentCategoryController::class, 'destroy'])->name('categories.destroy');
 
-        Route::get('/revocations', function () {
-            return inertia('Admin/DocumentManagement/Revocations/Index');
-        })->name('revocations.index');
-    });
-    Route::get('/admin/document-recap', function () { return Inertia::render('Admin/DocumentRecap/Index'); })->name('admin.document-recap.index');
+            // Revocations
+            Route::get('/revocations', [AdminDocumentRevocationController::class, 'index'])->name('revocations.index');
+            Route::patch('/revocations/{document}', [AdminDocumentRevocationController::class, 'revocation'])->name('revocations.revocation');
+        });
+    
     Route::get('/admin/document-activity-log', function () { return Inertia::render('Admin/DocumentActivityLog/Index'); })->name('admin.document-activity-log.index');
-    Route::get('/admin/document-revoke', function () { return Inertia::render('Admin/DocumentRevoke/Index'); })->name('admin.document-revoke.index');
 });
 // Route Employee
 Route::middleware(['auth', 'role:employee'])->group(function () {
