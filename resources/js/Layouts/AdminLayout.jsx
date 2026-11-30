@@ -144,10 +144,17 @@ export default function AdminLayout({ children }) {
     };
     const avatar = adminUser.name.charAt(0).toUpperCase();
 
+    const closeSidebar = () => {
+        if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+        }
+        setSidebarOpen(false);
+    };
+
     useEffect(() => {
         const handleKeyDown = (event) => {
             if (event.key === 'Escape') {
-                setSidebarOpen(false);
+                closeSidebar();
                 setIsProfileOpen(false);
             }
         };
@@ -166,8 +173,6 @@ export default function AdminLayout({ children }) {
             document.body.style.overflow = previousOverflow;
         };
     }, [sidebarOpen]);
-
-    const closeSidebar = () => setSidebarOpen(false);
 
     return (
         <div className="min-h-screen w-full overflow-x-clip bg-[#F5F5F5] font-dmsans text-[#262626] selection:bg-[#8B0F14] selection:text-white">
@@ -257,10 +262,11 @@ export default function AdminLayout({ children }) {
 
             {/* MOBILE DRAWER */}
             <div
-                className={`fixed inset-x-0 bottom-0 top-1 z-[70] flex bg-black/50 transition-opacity duration-300 ease-in-out lg:hidden ${
-                    sidebarOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+                className={`fixed inset-x-0 bottom-0 top-1 z-[70] flex bg-black/50 transition-[opacity,visibility] duration-300 ease-in-out lg:hidden ${
+                    sidebarOpen ? 'visible opacity-100' : 'invisible pointer-events-none opacity-0'
                 }`}
                 aria-hidden={!sidebarOpen}
+                inert={!sidebarOpen ? '' : undefined}
                 onMouseDown={(event) => {
                     if (event.target === event.currentTarget) closeSidebar();
                 }}

@@ -61,9 +61,13 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin/document-management', function () { return Inertia::render('Admin/DocumentManagement/Index'); })->name('admin.document-management.index');
     Route::get('/admin/document-revoke', function () { return Inertia::render('Admin/DocumentRevoke/Index'); })->name('admin.document-revoke.index');
 });
+
 // Route Employee
 Route::middleware(['auth', 'role:employee'])->group(function () {
     Route::get('/employee/dashboard', [EmployeeDashboardController::class, 'index'])->name('employee.dashboard');
+    Route::get('/employee/sign-document', function () {
+        return Inertia::render('Employee/SignDocument/Index');
+    })->name('employee.sign-document.index');
 });
 
 Route::middleware(['auth','superadmin.whitelist'])->group(function () {

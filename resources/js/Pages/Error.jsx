@@ -16,7 +16,7 @@ const ERROR_CONFIG = {
         code: '403',
         pageTitle: 'Akses Ditolak',
         description:
-            'Akun atau alamat IP Anda tidak memiliki hak akses untuk membuka halaman maupun menjalankan tindakan ini.',
+            'Akun Anda tidak memiliki hak akses untuk membuka halaman maupun menjalankan tindakan ini.',
         primaryAction: 'home',
         showBackButton: true,
     },

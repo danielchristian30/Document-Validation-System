@@ -25,7 +25,7 @@ function NavigationLinks({ url, onNavigate }) {
             active: url === '/dashboard' || url?.startsWith('/superadmin/dashboard'),
             icon: (
                 <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2-2h-2a2 2 0 01-2-2v-2z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
                 </svg>
             ),
         },
@@ -88,7 +88,7 @@ function ProfileActions({ user, onNavigate, mobile = false }) {
                         {(user?.username || user?.email || 'S').charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0">
-                        <p className="truncate text-xs font-bold uppercase text-white">{user?.username || 'Super Admin'}</p>
+                        <p className="truncate text-xs font-bold text-white">{user?.username || 'Super Admin'}</p>
                         <p className="truncate text-[10px] text-white/70">{user?.email || 'admin@denpasarkota.go.id'}</p>
                     </div>
                 </div>
@@ -129,10 +129,17 @@ export default function SuperadminLayout({ children }) {
     const [isProfileOpen, setIsProfileOpen] = useState(false);
     const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
+    const closeMobileNav = () => {
+        if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur();
+        }
+        setIsMobileNavOpen(false);
+    };
+
     useEffect(() => {
         const handleKeyDown = (event) => {
             if (event.key === 'Escape') {
-                setIsMobileNavOpen(false);
+                closeMobileNav();
                 setIsProfileOpen(false);
             }
         };
@@ -151,8 +158,6 @@ export default function SuperadminLayout({ children }) {
             document.body.style.overflow = previousOverflow;
         };
     }, [isMobileNavOpen]);
-
-    const closeMobileNav = () => setIsMobileNavOpen(false);
 
     return (
         <div className="min-h-screen w-full overflow-x-clip bg-[#F5F5F5] font-dmsans text-[#262626] selection:bg-[#8B0F14] selection:text-white">
@@ -179,7 +184,7 @@ export default function SuperadminLayout({ children }) {
                         {isProfileOpen && (
                             <div className="absolute bottom-full left-4 right-4 z-50 mb-2 overflow-hidden rounded-[8px] border border-[#E5E7EB] bg-white shadow-xl">
                                 <div className="border-b border-[#E5E7EB] px-4 py-2.5">
-                                    <p className="truncate text-xs font-bold uppercase text-[#262626]">{user?.name || 'Super Admin'}</p>
+                                    <p className="truncate text-xs font-bold text-[#262626]">{user?.name || 'Super Admin'}</p>
                                     <p className="truncate text-[10px] text-[#7F8C8D]">{user?.email || 'superadmin@denpasarkota.go.id'}</p>
                                 </div>
                                 <ProfileActions user={user} onNavigate={() => setIsProfileOpen(false)} />
@@ -197,7 +202,7 @@ export default function SuperadminLayout({ children }) {
                                     {(user?.username || user?.email || 'S').charAt(0).toUpperCase()}
                                 </div>
                                 <div className="min-w-0">
-                                    <p className="truncate text-xs font-bold uppercase text-white">{user?.name || 'Super Admin'}</p>
+                                    <p className="truncate text-xs font-bold text-white">{user?.name || 'Super Admin'}</p>
                                     <p className="truncate text-[10px] text-white/70">{user?.email || 'superadmin@denpasarkota.go.id'}</p>
                                 </div>
                             </div>
@@ -242,12 +247,13 @@ export default function SuperadminLayout({ children }) {
                 </div>
             </div>
 
-            {/* MOBILE DRAWER: same slide and backdrop animation as AdminLayout */}
+            {/* MOBILE DRAWER */}
             <div
-                className={`fixed inset-x-0 bottom-0 top-1 z-[70] flex bg-black/50 transition-opacity duration-300 ease-in-out lg:hidden ${
-                    isMobileNavOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                className={`fixed inset-x-0 bottom-0 top-1 z-[70] flex bg-black/50 transition-[opacity,visibility] duration-300 ease-in-out lg:hidden ${
+                    isMobileNavOpen ? 'visible opacity-100' : 'invisible opacity-0 pointer-events-none'
                 }`}
                 aria-hidden={!isMobileNavOpen}
+                inert={!isMobileNavOpen ? '' : undefined}
                 onMouseDown={(event) => {
                     if (event.target === event.currentTarget) closeMobileNav();
                 }}
