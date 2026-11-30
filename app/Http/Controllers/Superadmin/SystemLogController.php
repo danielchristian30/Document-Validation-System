@@ -145,7 +145,7 @@ class SystemLogController extends Controller
             }
         );
 
-        // Eksekusi Server-side Pagination
+        // Server-side Pagination
         $logs = $query
             ->orderByDesc('created_at')
             ->orderByDesc('id')

@@ -53,7 +53,7 @@ class IpBlockListController extends Controller
 
         $ipAddress = trim($validated['ip_address']);
 
-        BlockedIp::create([
+        $blockedIP = BlockedIp::create([
             'ip_address' => $ipAddress,
             'reason' => $validated['reason'] ?? null,
             'source' => 'manual',
@@ -74,7 +74,7 @@ class IpBlockListController extends Controller
 
         return back()->with(
             'success',
-            'Alamat IP berhasil diblokir.'
+            "Alamat IP {$blockedIP['ip_address']} berhasil diblokir"
         );
      }
 
@@ -100,7 +100,7 @@ class IpBlockListController extends Controller
 
         return back()->with(
             'success',
-            'Blokir IP berhasil dicabut.'
+            "Blokir IP {$ipAddress} berhasil dicabut."
         );
     }
 }

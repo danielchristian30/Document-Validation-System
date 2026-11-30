@@ -22,11 +22,97 @@ const roleOptions = [
     'Pegawai',
 ];
 
-const EXPORT_PERIOD_OPTIONS = [
-    { value: '7hari', label: '7 Hari Terakhir' },
-    { value: '30hari', label: '30 Hari Terakhir' },
-    { value: 'semua', label: 'Semua Data' },
-];
+function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max-w-2xl', children }) {
+    const [shouldRender, setShouldRender] = useState(false);
+    const [isVisible, setIsVisible] = useState(false);
+    const lastChildrenRef = useRef(children);
+
+    if (isOpen && children) {
+        lastChildrenRef.current = children;
+    }
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+
+        const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        let frameId1 = 0;
+        let frameId2 = 0;
+        let exitTimer = 0;
+
+        if (isOpen) {
+            setShouldRender(true);
+
+            if (prefersReducedMotion) {
+                setIsVisible(true);
+            } else {
+                frameId1 = window.requestAnimationFrame(() => {
+                    frameId2 = window.requestAnimationFrame(() => {
+                        setIsVisible(true);
+                    });
+                });
+            }
+        } else {
+            setIsVisible(false);
+            exitTimer = window.setTimeout(
+                () => {
+                    setShouldRender(false);
+                },
+                prefersReducedMotion ? 0 : 220
+            );
+        }
+
+        return () => {
+            window.cancelAnimationFrame(frameId1);
+            window.cancelAnimationFrame(frameId2);
+            window.clearTimeout(exitTimer);
+        };
+    }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen || disabled) return undefined;
+
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                onClose?.();
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [isOpen, disabled, onClose]);
+
+    if (typeof document === 'undefined' || !shouldRender) return null;
+
+    const content = isOpen && children ? children : lastChildrenRef.current;
+
+    return createPortal(
+        <div
+            inert={isVisible ? undefined : ''}
+            className={`fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity duration-[260ms] ease-out motion-reduce:transition-none sm:items-center sm:p-4 ${
+                isVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+            }`}
+            onMouseDown={(event) => {
+                if (event.target === event.currentTarget && !disabled) {
+                    onClose?.();
+                }
+            }}
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                onClick={(event) => event.stopPropagation()}
+                className={`relative my-auto max-h-[calc(100dvh-1rem)] w-full ${maxWidthClass} overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none sm:max-h-[calc(100dvh-2rem)] sm:p-6 ${
+                    isVisible
+                        ? 'translate-y-0 scale-100 opacity-100 duration-[300ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+                        : 'translate-y-2.5 scale-[0.96] opacity-0 duration-[200ms] ease-in'
+                }`}
+            >
+                {content}
+            </div>
+        </div>,
+        document.body
+    );
+}
 
 function formatDateTime(value) {
     if (!value) return '-';
@@ -343,6 +429,7 @@ export default function SystemLogsIndex({
     const lastPage = logs?.last_page ?? 1;
     const totalLogs = logs?.total ?? 0;
 
+    const [isEntered, setIsEntered] = useState(false);
     const [search, setSearch] = useState(filters?.search ?? '');
     const [logNameFilter, setLogNameFilter] = useState(filters?.log_name ?? 'Semua Log');
     const [roleFilter, setRoleFilter] = useState(filters?.role ?? 'Semua Role');
@@ -361,7 +448,30 @@ export default function SystemLogsIndex({
 
     useEffect(() => {
         setMounted(true);
+
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            setIsEntered(true);
+            return undefined;
+        }
+
+        let frameId1 = 0;
+        let frameId2 = 0;
+
+        frameId1 = window.requestAnimationFrame(() => {
+            frameId2 = window.requestAnimationFrame(() => {
+                setIsEntered(true);
+            });
+        });
+
+        return () => {
+            window.cancelAnimationFrame(frameId1);
+            window.cancelAnimationFrame(frameId2);
+        };
     }, []);
+
+    const glideTransitionClass = `transform-gpu transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        isEntered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2.5'
+    }`;
 
     useEffect(() => {
         if (!toast) return undefined;
@@ -1452,382 +1562,409 @@ export default function SystemLogsIndex({
 
             <div className="w-full min-w-0">
                 {/* Header */}
-                <PageHeader
-                    title="System Logs"
-                    description="Telusuri catatan aktivitas sistem, termasuk waktu, event, pelaku, alamat IP, user agent, dan properties dari activity log."
-                />
-
-                {/* Summary cards */}
-                <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-                    <StatCard
-                        label="Total Log Tersedia"
-                        value={formatNumber(stats?.total)}
-                        detail="Seluruh riwayat aktivitas"
-                        icon="total"
-                        tone="maroon"
+                <div className={glideTransitionClass}>
+                    <PageHeader
+                        title="System Logs"
+                        description="Telusuri catatan aktivitas sistem, termasuk waktu, event, pelaku, alamat IP, user agent, dan properties dari activity log."
                     />
-                    <StatCard
-                        label="Aktivitas Hari Ini"
-                        value={formatNumber(stats?.today)}
-                        detail="Berdasarkan waktu hari ini"
-                        icon="today"
-                        tone="amber"
-                    />
-                    <StatCard
-                        label="Aktivitas Admin"
-                        value={formatNumber(stats?.admin)}
-                        detail="Catatan oleh role Admin"
-                        icon="admin"
-                        tone="green"
-                    />
-                    <StatCard
-                        label="Aktivitas Pegawai"
-                        value={formatNumber(stats?.employee)}
-                        detail="Catatan oleh role Pegawai"
-                        icon="employee"
-                        tone="maroon"
-                    />
-                </section>
+                </div>
 
-                {/* Log table */}
-                <section className="mt-8 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-shadow duration-200 hover:shadow-md">
-                    {/* Header Tabel, Search Bar, dan Tombol Cetak Rekap */}
-                    <div className="flex min-w-0 flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-6">
-                        <div className="min-w-0">
-                            <h2 className="font-montserrat text-base font-bold text-[#262626]">
-                                Riwayat Activity Log
-                            </h2>
+                <div className={glideTransitionClass}>
+                    {/* Summary cards */}
+                    <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                        <StatCard
+                            label="Total Log Tersedia"
+                            value={formatNumber(stats?.total)}
+                            detail="Seluruh riwayat aktivitas"
+                            icon="total"
+                            tone="maroon"
+                        />
+                        <StatCard
+                            label="Aktivitas Hari Ini"
+                            value={formatNumber(stats?.today)}
+                            detail="Berdasarkan waktu hari ini"
+                            icon="today"
+                            tone="amber"
+                        />
+                        <StatCard
+                            label="Aktivitas Admin"
+                            value={formatNumber(stats?.admin)}
+                            detail="Catatan oleh role Admin"
+                            icon="admin"
+                            tone="green"
+                        />
+                        <StatCard
+                            label="Aktivitas Pegawai"
+                            value={formatNumber(stats?.employee)}
+                            detail="Catatan oleh role Pegawai"
+                            icon="employee"
+                            tone="maroon"
+                        />
+                    </section>
 
-                            <p className="mt-0.5 text-xs text-[#7F8C8D]">
-                                Kolom utama mengikuti field Spatie Activity Log dan metadata request pada properties.
-                            </p>
-                        </div>
+                    {/* Log table */}
+                    <section className="mt-8 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-shadow duration-200 hover:shadow-md">
+                        {/* Header Tabel, Search Bar, dan Tombol Ekspor CSV */}
+                        <div className="flex min-w-0 flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-6">
+                            <div className="min-w-0">
+                                <h2 className="font-montserrat text-base font-bold text-[#262626]">
+                                    Riwayat Aktivitas pada System
+                                </h2>
 
-                        {/* Search + Cetak Rekap */}
-                        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
-                            <div className="relative w-full min-w-0 sm:w-64 lg:w-72">
-                                <svg
-                                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7F8C8D]"
-                                    fill="none"
-                                    viewBox="0 0 24 24"
-                                    stroke="currentColor"
-                                    strokeWidth={2}
-                                >
-                                    <circle cx="11" cy="11" r="7" />
-                                    <path strokeLinecap="round" strokeLinejoin="round" d="m16 16 4 4" />
-                                </svg>
-
-                                <input
-                                    type="text"
-                                    value={search}
-                                    onChange={(event) => setSearch(event.target.value)}
-                                    placeholder="Cari deskripsi, user, IP, user agent..."
-                                    className="h-[38px] w-full rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] pl-9 pr-3 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
-                                />
+                                <p className="mt-0.5 text-xs text-[#7F8C8D]">
+                                    Kolom utama mengikuti field Spatie Activity Log dan metadata request pada properties.
+                                </p>
                             </div>
 
-                            <button
-                                type="button"
-                                onClick={() => setShowExportModal(true)}
-                                disabled={isLoading}
-                                className="inline-flex h-[38px] w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-                            >
-                                <DownloadIcon />
-                                Cetak Rekap
-                            </button>
-                        </div>
-                    </div>
-
-                    {/* Filter Bar */}
-                    <div className="flex flex-col gap-3 border-b border-[#E5E7EB] bg-[#FAFAFA] px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center">
-                            <div className="relative w-full min-w-0 lg:w-44">
-                                <select
-                                    value={logNameFilter}
-                                    onChange={(event) => handleDropdownChange('log_name', event.target.value)}
-                                    style={{ backgroundImage: 'none' }}
-                                    className={selectClass}
-                                >
-                                    {logNameOptions.map((option) => (
-                                        <option key={option.value} value={option.value}>
-                                            {option.label}
-                                        </option>
-                                    ))}
-                                </select>
-                                <ChevronDownIcon />
-                            </div>
-
-                            <div className="relative w-full min-w-0 lg:w-40">
-                                <select
-                                    value={roleFilter}
-                                    onChange={(event) => handleDropdownChange('role', event.target.value)}
-                                    style={{ backgroundImage: 'none' }}
-                                    className={selectClass}
-                                >
-                                    {roleOptions.map((role) => (
-                                        <option key={role} value={role}>
-                                            {role}
-                                        </option>
-                                    ))}
-                                </select>
-                                <ChevronDownIcon />
-                            </div>
-
-                            <div className="relative w-full min-w-0 lg:w-44">
-                                <select
-                                    value={dateFilter}
-                                    onChange={(event) => handleDropdownChange('date', event.target.value)}
-                                    style={{ backgroundImage: 'none' }}
-                                    className={selectClass}
-                                >
-                                    <option value="Semua Waktu">Semua Waktu</option>
-                                    <option value="Hari Ini">Hari Ini</option>
-                                    <option value="7 Hari Terakhir">7 Hari Terakhir</option>
-                                </select>
-                                <ChevronDownIcon />
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={resetFilters}
-                                disabled={!hasActiveFilters}
-                                className="inline-flex h-[36px] w-full items-center justify-center rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-xs font-semibold text-[#525252] transition hover:border-[#8B0F14]/30 hover:bg-[#FCEBEC] hover:text-[#8B0F14] disabled:cursor-not-allowed disabled:opacity-40 sm:col-span-3 lg:w-auto"
-                            >
-                                Reset filter
-                            </button>
-                        </div>
-
-                        <div className="flex items-center justify-between gap-3 text-xs text-[#7F8C8D] lg:justify-end">
-                            <span>
-                                <strong className="text-[#262626]">{formatNumber(totalLogs)}</strong> data
-                            </span>
-
-                            <span className="text-[#E5E7EB]">|</span>
-
-                            <div className="inline-flex items-center gap-1.5 text-[11px]">
-                                {isLoading && (
-                                    <>
-                                        <LoadingIcon />
-                                        <span>Memuat data...</span>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Loading overlay */}
-                    <div className="relative">
-                        {isLoading && <div className="absolute inset-0 z-10 bg-white/50" />}
-
-                        {/* Mobile activity cards */}
-                        <div className="divide-y divide-[#E5E7EB] md:hidden">
-                            {paginatedLogs.length > 0 ? (
-                                paginatedLogs.map((log) => (
-                                    <article
-                                        key={log.id}
-                                        className="group space-y-3 p-4 transition-colors duration-200 hover:bg-[#FCEBEC]/20"
+                            {/* Search + Ekspor CSV */}
+                            <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
+                                <div className="relative w-full min-w-0 sm:w-64 lg:w-72">
+                                    <svg
+                                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7F8C8D]"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke="currentColor"
+                                        strokeWidth={2}
                                     >
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <LogNameBadge logName={log.log_name} />
-                                            <EventBadge event={log.event} />
-                                        </div>
+                                        <circle cx="11" cy="11" r="7" />
+                                        <path strokeLinecap="round" strokeLinejoin="round" d="m16 16 4 4" />
+                                    </svg>
 
-                                        <div>
-                                            <p className="break-words text-sm font-semibold leading-5 text-[#262626] transition-colors group-hover:text-[#8B0F14]">
-                                                {log.description || 'Tidak ada deskripsi'}
-                                            </p>
+                                    <input
+                                        type="text"
+                                        value={search}
+                                        onChange={(event) => setSearch(event.target.value)}
+                                        placeholder="Cari deskripsi, user, IP, user agent..."
+                                        className="h-[38px] w-full rounded-lg border border-[#E5E7EB] bg-[#F5F5F5] pl-9 pr-3 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
+                                    />
+                                </div>
 
-                                            <p className="mt-1 font-mono text-[10px] text-[#7F8C8D]">
-                                                ID: {log.id} · Subject ID: {log.subject_id ?? '—'}
-                                            </p>
-                                        </div>
-
-                                        <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[#F9FAFB] p-3 text-[11px]">
-                                            <div className="min-w-0">
-                                                <dt className="text-[10px] text-[#7F8C8D]">Waktu</dt>
-                                                <dd className="mt-1 break-words text-[#262626]">
-                                                    {formatDateTime(log.created_at)}
-                                                </dd>
-                                            </div>
-
-                                            <div className="min-w-0">
-                                                <dt className="text-[10px] text-[#7F8C8D]">Pelaku</dt>
-                                                <dd className="mt-1 break-words font-semibold text-[#262626]">
-                                                    {log.causer_name || '—'}
-                                                </dd>
-                                                <dd className="mt-0.5 break-words text-[10px] text-[#7F8C8D]">
-                                                    {log.causer_role || '—'}
-                                                </dd>
-                                            </div>
-
-                                            <div className="col-span-2 min-w-0">
-                                                <dt className="text-[10px] text-[#7F8C8D]">IP Address</dt>
-                                                <dd className="mt-1 break-all font-mono text-[#262626]">
-                                                    {log.properties?.ip || '—'}
-                                                </dd>
-                                            </div>
-                                        </dl>
-
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedLog(log)}
-                                            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#525252] transition hover:border-[#8B0F14]/30 hover:bg-[#FCEBEC] hover:text-[#8B0F14]"
-                                        >
-                                            <DetailIcon />
-                                            Lihat detail
-                                        </button>
-                                    </article>
-                                ))
-                            ) : (
-                                <EmptyState />
-                            )}
+                                <button
+                                    type="button"
+                                    onClick={exportCSV}
+                                    disabled={paginatedLogs.length === 0 || isLoading}
+                                    className="inline-flex h-[38px] w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                                >
+                                    <svg
+                                        className="h-4 w-4"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke="currentColor"
+                                        strokeWidth={2}
+                                    >
+                                        <path
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"
+                                        />
+                                    </svg>
+                                    Ekspor CSV
+                                </button>
+                            </div>
                         </div>
 
-                        {/* Desktop/tablet table */}
-                        <div className="hidden max-w-full overflow-x-auto overscroll-x-contain md:block">
-                            <table className="w-full min-w-[1050px] border-collapse text-left text-xs">
-                                <thead className="bg-[#F9FAFB] font-montserrat text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
-                                    <tr>
-                                        <th className="px-5 py-3.5">DateTime</th>
-                                        <th className="px-5 py-3.5">Log Name</th>
-                                        <th className="px-5 py-3.5">Description</th>
-                                        <th className="px-5 py-3.5">Causer</th>
-                                        <th className="px-5 py-3.5">IP Address</th>
-                                        <th className="px-5 py-3.5">User Agent</th>
-                                        <th className="px-5 py-3.5">Event</th>
-                                        <th className="px-5 py-3.5 text-right">Detail</th>
-                                    </tr>
-                                </thead>
+                        {/* Filter Bar */}
+                        <div className="flex flex-col gap-3 border-b border-[#E5E7EB] bg-[#FAFAFA] px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:items-center">
+                                <div className="relative w-full min-w-0 lg:w-44">
+                                    <select
+                                        value={logNameFilter}
+                                        onChange={(event) => handleDropdownChange('log_name', event.target.value)}
+                                        style={{ backgroundImage: 'none' }}
+                                        className={selectClass}
+                                    >
+                                        {logNameOptions.map((option) => (
+                                            <option key={option.value} value={option.value}>
+                                                {option.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <ChevronDownIcon />
+                                </div>
 
-                                <tbody className="divide-y divide-[#E5E7EB]">
+                                <div className="relative w-full min-w-0 lg:w-40">
+                                    <select
+                                        value={roleFilter}
+                                        onChange={(event) => handleDropdownChange('role', event.target.value)}
+                                        style={{ backgroundImage: 'none' }}
+                                        className={selectClass}
+                                    >
+                                        {roleOptions.map((role) => (
+                                            <option key={role} value={role}>
+                                                {role}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <ChevronDownIcon />
+                                </div>
+
+                                <div className="relative w-full min-w-0 lg:w-44">
+                                    <select
+                                        value={dateFilter}
+                                        onChange={(event) => handleDropdownChange('date', event.target.value)}
+                                        style={{ backgroundImage: 'none' }}
+                                        className={selectClass}
+                                    >
+                                        <option value="Semua Waktu">Semua Waktu</option>
+                                        <option value="Hari Ini">Hari Ini</option>
+                                        <option value="7 Hari Terakhir">7 Hari Terakhir</option>
+                                    </select>
+                                    <ChevronDownIcon />
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={resetFilters}
+                                    disabled={!hasActiveFilters}
+                                    className="inline-flex h-[36px] w-full items-center justify-center rounded-lg border border-[#E5E7EB] bg-white px-3.5 text-xs font-semibold text-[#525252] transition hover:border-[#8B0F14]/30 hover:bg-[#FCEBEC] hover:text-[#8B0F14] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:col-span-3 lg:w-auto"
+                                >
+                                    Reset filter
+                                </button>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-3 text-xs text-[#7F8C8D] lg:justify-end">
+                                <span>
+                                    <strong className="text-[#262626]">{formatNumber(totalLogs)}</strong> data
+                                </span>
+
+                                <span className="text-[#E5E7EB]">|</span>
+
+                                <div
+                                    className={`inline-flex items-center gap-1.5 text-[11px] transition-opacity duration-200 ${
+                                        isLoading ? 'opacity-100' : 'opacity-0'
+                                    }`}
+                                >
+                                    <LoadingIcon />
+                                    <span>Memuat data...</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Loading overlay & Table wrapper */}
+                        <div className="relative">
+                            <div
+                                aria-hidden="true"
+                                className={`absolute inset-0 z-10 bg-white/50 transition-opacity duration-200 motion-reduce:transition-none ${
+                                    isLoading ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+                                }`}
+                            />
+
+                            <div
+                                className={`transition-opacity duration-200 motion-reduce:transition-none ${
+                                    isLoading ? 'opacity-65' : 'opacity-100'
+                                }`}
+                            >
+                                {/* Mobile activity cards */}
+                                <div className="divide-y divide-[#E5E7EB] md:hidden">
                                     {paginatedLogs.length > 0 ? (
                                         paginatedLogs.map((log) => (
-                                            <tr
+                                            <article
                                                 key={log.id}
-                                                className="transition-colors duration-150 hover:bg-[#FCEBEC]/30"
+                                                className="group space-y-3 p-4 transition-colors duration-200 hover:bg-[#FCEBEC]/20"
                                             >
-                                                <td className="whitespace-nowrap px-5 py-4 text-[11px] text-[#7F8C8D]">
-                                                    {formatDateTime(log.created_at)}
-                                                </td>
-
-                                                <td className="whitespace-nowrap px-5 py-4">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
                                                     <LogNameBadge logName={log.log_name} />
-                                                </td>
+                                                    <EventBadge event={log.event} />
+                                                </div>
 
-                                                <td className="min-w-[220px] px-5 py-4">
-                                                    <p className="max-w-[280px] font-semibold text-[#262626]">
+                                                <div>
+                                                    <p className="break-words text-sm font-semibold leading-5 text-[#262626] transition-colors group-hover:text-[#8B0F14]">
                                                         {log.description || 'Tidak ada deskripsi'}
                                                     </p>
 
                                                     <p className="mt-1 font-mono text-[10px] text-[#7F8C8D]">
                                                         ID: {log.id} · Subject ID: {log.subject_id ?? '—'}
                                                     </p>
-                                                </td>
+                                                </div>
 
-                                                <td className="px-5 py-4">
-                                                    <p className="font-semibold text-[#262626]">
-                                                        {log.causer_name || '—'}
-                                                    </p>
+                                                <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[#F9FAFB] p-3 text-[11px]">
+                                                    <div className="min-w-0">
+                                                        <dt className="text-[10px] text-[#7F8C8D]">Waktu</dt>
+                                                        <dd className="mt-1 break-words text-[#262626]">
+                                                            {formatDateTime(log.created_at)}
+                                                        </dd>
+                                                    </div>
 
-                                                    <p className="mt-0.5 text-[11px] text-[#7F8C8D]">
-                                                        {log.causer_role || '—'} · ID {log.causer_id ?? '—'}
-                                                    </p>
-                                                </td>
+                                                    <div className="min-w-0">
+                                                        <dt className="text-[10px] text-[#7F8C8D]">Pelaku</dt>
+                                                        <dd className="mt-1 break-words font-semibold text-[#262626]">
+                                                            {log.causer_name || '—'}
+                                                        </dd>
+                                                        <dd className="mt-0.5 break-words text-[10px] text-[#7F8C8D]">
+                                                            {log.causer_role || '—'}
+                                                        </dd>
+                                                    </div>
 
-                                                <td className="whitespace-nowrap px-5 py-4 font-mono text-[#525252]">
-                                                    {log.properties?.ip || '—'}
-                                                </td>
+                                                    <div className="col-span-2 min-w-0">
+                                                        <dt className="text-[10px] text-[#7F8C8D]">IP Address</dt>
+                                                        <dd className="mt-1 break-all font-mono text-[#262626]">
+                                                            {log.properties?.ip || '—'}
+                                                        </dd>
+                                                    </div>
+                                                </dl>
 
-                                                <td className="max-w-[230px] px-5 py-4 text-[#525252]">
-                                                    <span
-                                                        className="block max-w-[220px] truncate"
-                                                        title={log.properties?.user_agent || 'Tidak tersedia'}
-                                                    >
-                                                        {log.properties?.user_agent || 'Tidak tersedia'}
-                                                    </span>
-                                                </td>
-
-                                                <td className="whitespace-nowrap px-5 py-4">
-                                                    <EventBadge event={log.event} />
-                                                </td>
-
-                                                <td className="px-5 py-4 text-right">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setSelectedLog(log)}
-                                                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-[10px] font-semibold text-[#525252] transition hover:border-[#8B0F14]/30 hover:bg-[#FCEBEC] hover:text-[#8B0F14]"
-                                                    >
-                                                        <DetailIcon />
-                                                        Lihat detail
-                                                    </button>
-                                                </td>
-                                            </tr>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedLog(log)}
+                                                    className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 py-2 text-xs font-semibold text-[#525252] transition hover:border-[#8B0F14]/30 hover:bg-[#FCEBEC] hover:text-[#8B0F14] active:scale-95"
+                                                >
+                                                    <DetailIcon />
+                                                    Lihat detail
+                                                </button>
+                                            </article>
                                         ))
                                     ) : (
-                                        <tr>
-                                            <td colSpan={8}>
-                                                <EmptyState />
-                                            </td>
-                                        </tr>
+                                        <EmptyState />
                                     )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                                </div>
 
-                    {/* Server-side pagination */}
-                    <div className="flex flex-col gap-3 border-t border-[#E5E7EB] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                        <p className="text-xs text-[#7F8C8D]">
-                            Menampilkan{' '}
-                            <span className="font-semibold text-[#262626]">
-                                {formatNumber(logs?.from)}
-                            </span>
-                            {' '}–{' '}
-                            <span className="font-semibold text-[#262626]">
-                                {formatNumber(logs?.to)}
-                            </span>
-                            {' '}dari{' '}
-                            <span className="font-semibold text-[#262626]">
-                                {formatNumber(totalLogs)}
-                            </span>
-                            {' '}log
-                        </p>
+                                {/* Desktop/tablet table */}
+                                <div className="hidden max-w-full overflow-x-auto overscroll-x-contain md:block">
+                                    <table className="w-full min-w-[1050px] border-collapse text-left text-xs">
+                                        <thead className="bg-[#F9FAFB] font-montserrat text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
+                                            <tr>
+                                                <th className="px-5 py-3.5">DateTime</th>
+                                                <th className="px-5 py-3.5">Log Name</th>
+                                                <th className="px-5 py-3.5">Description</th>
+                                                <th className="px-5 py-3.5">Causer</th>
+                                                <th className="px-5 py-3.5">IP Address</th>
+                                                <th className="px-5 py-3.5">User Agent</th>
+                                                <th className="px-5 py-3.5">Event</th>
+                                                <th className="px-5 py-3.5 text-right">Detail</th>
+                                            </tr>
+                                        </thead>
 
-                        {logs?.links?.length > 0 && (
-                            <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
-                                <span className="mr-1 text-[11px] text-[#7F8C8D] sm:hidden">
-                                    Halaman {currentPage} / {lastPage}
-                                </span>
+                                        <tbody className="divide-y divide-[#E5E7EB]">
+                                            {paginatedLogs.length > 0 ? (
+                                                paginatedLogs.map((log) => (
+                                                    <tr
+                                                        key={log.id}
+                                                        className="transition-colors duration-150 hover:bg-[#FCEBEC]/30"
+                                                    >
+                                                        <td className="whitespace-nowrap px-5 py-4 text-[11px] text-[#7F8C8D]">
+                                                            {formatDateTime(log.created_at)}
+                                                        </td>
 
-                                {logs.links.map((link, index) => {
-                                    const label = link.label
-                                        .replace('&laquo;', '‹')
-                                        .replace('&raquo;', '›');
+                                                        <td className="whitespace-nowrap px-5 py-4">
+                                                            <LogNameBadge logName={log.log_name} />
+                                                        </td>
 
-                                    return (
-                                        <button
-                                            key={`${link.label}-${index}`}
-                                            type="button"
-                                            disabled={!link.url || link.active || isLoading}
-                                            onClick={() => changePage(link.url)}
-                                            className={`
-                                                h-8 min-w-8 rounded-lg px-3 text-xs font-semibold transition
-                                                ${
-                                                    link.active
-                                                        ? 'bg-[#8B0F14] text-white shadow-sm'
-                                                        : 'border border-[#E5E7EB] bg-white text-[#262626] hover:bg-[#F5F5F5]'
-                                                }
-                                                disabled:cursor-not-allowed disabled:opacity-40
-                                            `}
-                                        >
-                                            {label}
-                                        </button>
-                                    );
-                                })}
+                                                        <td className="min-w-[220px] px-5 py-4">
+                                                            <p className="max-w-[280px] font-semibold text-[#262626]">
+                                                                {log.description || 'Tidak ada deskripsi'}
+                                                            </p>
+
+                                                            <p className="mt-1 font-mono text-[10px] text-[#7F8C8D]">
+                                                                ID: {log.id} · Subject ID: {log.subject_id ?? '—'}
+                                                            </p>
+                                                        </td>
+
+                                                        <td className="px-5 py-4">
+                                                            <p className="font-semibold text-[#262626]">
+                                                                {log.causer_name || '—'}
+                                                            </p>
+
+                                                            <p className="mt-0.5 text-[11px] text-[#7F8C8D]">
+                                                                {log.causer_role || '—'} · ID {log.causer_id ?? '—'}
+                                                            </p>
+                                                        </td>
+
+                                                        <td className="whitespace-nowrap px-5 py-4 font-mono text-[#525252]">
+                                                            {log.properties?.ip || '—'}
+                                                        </td>
+
+                                                        <td className="max-w-[230px] px-5 py-4 text-[#525252]">
+                                                            <span
+                                                                className="block max-w-[220px] truncate"
+                                                                title={log.properties?.user_agent || 'Tidak tersedia'}
+                                                            >
+                                                                {log.properties?.user_agent || 'Tidak tersedia'}
+                                                            </span>
+                                                        </td>
+
+                                                        <td className="whitespace-nowrap px-5 py-4">
+                                                            <EventBadge event={log.event} />
+                                                        </td>
+
+                                                        <td className="px-5 py-4 text-right">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setSelectedLog(log)}
+                                                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-[10px] font-semibold text-[#525252] transition hover:border-[#8B0F14]/30 hover:bg-[#FCEBEC] hover:text-[#8B0F14] active:scale-95"
+                                                            >
+                                                                <DetailIcon />
+                                                                Lihat detail
+                                                            </button>
+                                                        </td>
+                                                    </tr>
+                                                ))
+                                            ) : (
+                                                <tr>
+                                                    <td colSpan={8}>
+                                                        <EmptyState />
+                                                    </td>
+                                                </tr>
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
                             </div>
-                        )}
-                    </div>
-                </section>
+                        </div>
+
+                        {/* Server-side pagination */}
+                        <div className="flex flex-col gap-3 border-t border-[#E5E7EB] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                            <p className="text-xs text-[#7F8C8D]">
+                                Menampilkan{' '}
+                                <span className="font-semibold text-[#262626]">
+                                    {formatNumber(logs?.from)}
+                                </span>
+                                {' '}–{' '}
+                                <span className="font-semibold text-[#262626]">
+                                    {formatNumber(logs?.to)}
+                                </span>
+                                {' '}dari{' '}
+                                <span className="font-semibold text-[#262626]">
+                                    {formatNumber(totalLogs)}
+                                </span>
+                                {' '}log
+                            </p>
+
+                            {logs?.links?.length > 0 && (
+                                <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
+                                    <span className="mr-1 text-[11px] text-[#7F8C8D] sm:hidden">
+                                        Halaman {currentPage} / {lastPage}
+                                    </span>
+
+                                    {logs.links.map((link, index) => {
+                                        const label = link.label
+                                            .replace('&laquo;', '‹')
+                                            .replace('&raquo;', '›');
+
+                                        return (
+                                            <button
+                                                key={`${link.label}-${index}`}
+                                                type="button"
+                                                disabled={!link.url || link.active || isLoading}
+                                                onClick={() => changePage(link.url)}
+                                                className={`
+                                                    h-8 min-w-8 rounded-lg px-3 text-xs font-semibold transition active:scale-95
+                                                    ${
+                                                        link.active
+                                                            ? 'bg-[#8B0F14] text-white shadow-sm'
+                                                            : 'border border-[#E5E7EB] bg-white text-[#262626] hover:bg-[#F5F5F5]'
+                                                    }
+                                                    disabled:cursor-not-allowed disabled:opacity-40
+                                                `}
+                                            >
+                                                {label}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                </div>
             </div>
 
             {/* MODAL CETAK REKAP SYSTEM LOGS (EXCEL .XLSX, PDF, CSV) */}
@@ -2022,16 +2159,13 @@ export default function SystemLogsIndex({
             )}
 
             {/* DETAIL MODAL */}
-            {selectedLog && (
-                <div
-                    className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm sm:items-center sm:p-4"
-                    onMouseDown={(event) => {
-                        if (event.target === event.currentTarget) {
-                            setSelectedLog(null);
-                        }
-                    }}
-                >
-                    <div className="my-auto max-h-[calc(100dvh-1rem)] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-6">
+            <AnimatedModal
+                isOpen={Boolean(selectedLog)}
+                maxWidthClass="max-w-2xl"
+                onClose={() => setSelectedLog(null)}
+            >
+                {selectedLog && (
+                    <>
                         {/* Modal header */}
                         <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-4">
                             <div className="pr-4">
@@ -2150,14 +2284,14 @@ export default function SystemLogsIndex({
                             <button
                                 type="button"
                                 onClick={() => setSelectedLog(null)}
-                                className="w-full rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#6B0A0F] sm:w-auto"
+                                className="w-full rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#6B0A0F] active:scale-95 sm:w-auto"
                             >
                                 Tutup
                             </button>
                         </div>
-                    </div>
-                </div>
-            )}
+                    </>
+                )}
+            </AnimatedModal>
 
             {/* Toast notification */}
             {mounted && toast && createPortal(

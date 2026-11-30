@@ -10,6 +10,7 @@ use App\Http\Controllers\Superadmin\UserManagementController as SuperadminUserMa
 use App\Http\Controllers\Superadmin\IpBlockListController as SuperadminIpBlockListController;
 use App\Http\Controllers\Superadmin\SystemLogController as SuperadminSystemLogsController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\EmployeeManagementController as AdminEmployeeManagementController;
 use App\Http\Controllers\Employee\DashboardController as EmployeeDashboardController;
 
 Route::get('/', function () {
@@ -55,10 +56,30 @@ Route::middleware(['auth', 'role:superadmin','superadmin.whitelist'])->group(fun
 // Route Admin
 Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/admin/dashboard', [AdminDashboardController::class, 'index'])->name('admin.dashboard');
-    Route::get('/admin/employee-management', function () { return Inertia::render('Admin/EmployeeManagement/Index'); })->name('admin.employee-management.index');
+    
+    // Employee Management
+    Route::get('/admin/employee-management', [AdminEmployeeManagementController::class, 'index'])->name('admin.employee-management.index');
+    Route::post('/admin/employee-management', [AdminEmployeeManagementController::class, 'store'])->name('admin.employee-management.store');
+    Route::put('/admin/employee-management/{employee}', [AdminEmployeeManagementController::class, 'update'])->name('admin.employee-management.update');
+    Route::delete('/admin/employee-management/{employee}', [AdminEmployeeManagementController::class, 'destroy'])->name('admin.employee-management.destroy');
+    
+    
+    Route::prefix('admin/document-management')
+    ->name('admin.document-management.')
+    ->group(function () {
+        // Redirect URL induk dari sidebar ke halaman kategori
+        Route::redirect('/', '/admin/document-management/categories')->name('index');
+
+        Route::get('/categories', function () {
+            return inertia('Admin/DocumentManagement/Categories/Index');
+        })->name('categories.index');
+
+        Route::get('/revocations', function () {
+            return inertia('Admin/DocumentManagement/Revocations/Index');
+        })->name('revocations.index');
+    });
     Route::get('/admin/document-recap', function () { return Inertia::render('Admin/DocumentRecap/Index'); })->name('admin.document-recap.index');
     Route::get('/admin/document-activity-log', function () { return Inertia::render('Admin/DocumentActivityLog/Index'); })->name('admin.document-activity-log.index');
-    Route::get('/admin/document-management', function () { return Inertia::render('Admin/DocumentManagement/Index'); })->name('admin.document-management.index');
     Route::get('/admin/document-revoke', function () { return Inertia::render('Admin/DocumentRevoke/Index'); })->name('admin.document-revoke.index');
 });
 
@@ -83,9 +104,9 @@ Route::get('/validasi', function () {
 
 // Route Pengujian Halaman Error (Hanya aktif saat local / APP_DEBUG=true)
 if (app()->isLocal() || config('app.debug')) {
-    Route::get('/test-error/{code}', function (int $code) {
+    Route::get('/test-error/{code}', function (Request $request, int $code) {
         abort_unless(in_array($code, [401, 403, 404, 419, 429, 500, 501, 503], true), 404);
-        abort($code);
+        abort($code, (string) $request->query('message', ''));
     })->whereNumber('code')->name('test.error');
 }
 

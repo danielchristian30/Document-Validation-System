@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useForm } from '@inertiajs/react';
 
@@ -10,8 +10,18 @@ export default function CreateEditModal({
     user = null,
     rolesList = [],
     bidangList = [],
+    onSuccess,
 }) {
-    const [mounted, setMounted] = useState(false);
+    const [shouldRender, setShouldRender] = useState(false);
+    const [isVisible, setIsVisible] = useState(false);
+    const activeUserRef = useRef(user);
+
+    if (show) {
+        activeUserRef.current = user;
+    }
+
+    const currentUser = show ? user : activeUserRef.current;
+    const isEdit = Boolean(currentUser);
 
     const {
         data,
@@ -32,11 +42,42 @@ export default function CreateEditModal({
         password_confirmation: '',
     });
 
-    const isEdit = Boolean(user);
-
     useEffect(() => {
-        setMounted(true);
-    }, []);
+        if (typeof window === 'undefined') return undefined;
+
+        const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        let frameId1 = 0;
+        let frameId2 = 0;
+        let exitTimer = 0;
+
+        if (show) {
+            setShouldRender(true);
+
+            if (prefersReducedMotion) {
+                setIsVisible(true);
+            } else {
+                frameId1 = window.requestAnimationFrame(() => {
+                    frameId2 = window.requestAnimationFrame(() => {
+                        setIsVisible(true);
+                    });
+                });
+            }
+        } else {
+            setIsVisible(false);
+            exitTimer = window.setTimeout(
+                () => {
+                    setShouldRender(false);
+                },
+                prefersReducedMotion ? 0 : 220
+            );
+        }
+
+        return () => {
+            window.cancelAnimationFrame(frameId1);
+            window.cancelAnimationFrame(frameId2);
+            window.clearTimeout(exitTimer);
+        };
+    }, [show]);
 
     useEffect(() => {
         if (!show) return;
@@ -52,9 +93,23 @@ export default function CreateEditModal({
             password: '',
             password_confirmation: '',
         });
-    }, [show, user?.id, clearErrors, setData]);
+    }, [show, user]);
 
-    if (!show || !mounted) return null;
+    useEffect(() => {
+        if (!show || processing) return undefined;
+
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                clearErrors();
+                onClose();
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [show, processing, onClose, clearErrors]);
+
+    if (typeof document === 'undefined' || !shouldRender) return null;
 
     const closeModal = () => {
         if (processing) return;
@@ -71,12 +126,16 @@ export default function CreateEditModal({
             onSuccess: () => {
                 reset();
                 clearErrors();
-                onClose();
+                if (onSuccess) {
+                    onSuccess(!isEdit);
+                } else {
+                    onClose();
+                }
             },
         };
 
         if (isEdit) {
-            put(route('superadmin.users.update', user.id), options);
+            put(route('superadmin.users.update', currentUser.id), options);
         } else {
             post(route('superadmin.users.store'), options);
         }
@@ -91,13 +150,22 @@ export default function CreateEditModal({
 
     const modalContent = (
         <div
-            className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm sm:items-center sm:p-4"
+            inert={isVisible ? undefined : ''}
+            className={`fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity duration-[260ms] ease-out motion-reduce:transition-none sm:items-center sm:p-4 ${
+                isVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+            }`}
             onMouseDown={(e) => {
                 if (e.target === e.currentTarget) closeModal();
             }}
         >
             <div
-                className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-6"
+                role="dialog"
+                aria-modal="true"
+                className={`relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none sm:max-h-[calc(100dvh-2rem)] sm:p-6 ${
+                    isVisible
+                        ? 'translate-y-0 scale-100 opacity-100 duration-[300ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+                        : 'translate-y-2.5 scale-[0.96] opacity-0 duration-[200ms] ease-in'
+                }`}
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* HEADER */}

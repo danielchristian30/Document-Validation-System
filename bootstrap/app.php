@@ -8,6 +8,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -37,9 +38,41 @@ return Application::configure(basePath: dirname(__DIR__))
                 : [401, 403, 404, 419, 429, 500, 501, 503];
 
             if (in_array($status, $handledStatuses, true)) {
+                $customMessage = null;
+                $safeMessageStatuses = [401, 403, 404, 419, 429];
+
+                if ($exception instanceof HttpExceptionInterface && in_array($status, $safeMessageStatuses, true)) {
+                    $rawMessage = trim($exception->getMessage());
+
+                    // Abaikan pesan default bawaan Laravel/Symfony berbahasa Inggris
+                    $ignoredDefaults = [
+                        'Unauthorized',
+                        'Unauthenticated.',
+                        'Forbidden',
+                        'This action is unauthorized.',
+                        'Not Found',
+                        'CSRF token mismatch.',
+                        'Too Many Attempts.',
+                    ];
+
+                    // Abaikan pesan otomatis dari Route Model Binding & route tidak ditemukan
+                    $isFrameworkAutoMessage =
+                        str_starts_with($rawMessage, 'No query results for model') ||
+                        (str_starts_with($rawMessage, 'The route ') && str_ends_with($rawMessage, ' could not be found.'));
+
+                    if (
+                        $rawMessage !== '' &&
+                        ! in_array($rawMessage, $ignoredDefaults, true) &&
+                        ! $isFrameworkAutoMessage
+                    ) {
+                        $customMessage = $rawMessage;
+                    }
+                }
+
                 try {
                     return Inertia::render('Error', [
                         'status' => $status,
+                        'message' => $customMessage,
                     ])
                         ->toResponse($request)
                         ->setStatusCode($status);

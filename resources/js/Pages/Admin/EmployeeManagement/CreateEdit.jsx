@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useForm } from '@inertiajs/react';
 
 const EMAIL_DOMAIN = '@denpasarkota.com';
 
@@ -8,12 +9,30 @@ export default function CreateEditModal({
     onClose,
     employee = null,
     bidang = '',
-    onSave,
+    onSuccess,
 }) {
-    const [mounted, setMounted] = useState(false);
-    const [processing, setProcessing] = useState(false);
-    const [errors, setErrors] = useState({});
-    const [data, setDataState] = useState({
+    const [shouldRender, setShouldRender] = useState(false);
+    const [isVisible, setIsVisible] = useState(false);
+    const activeEmployeeRef = useRef(employee);
+
+    if (show) {
+        activeEmployeeRef.current = employee;
+    }
+
+    const currentEmployee = show ? employee : activeEmployeeRef.current;
+    const isEdit = Boolean(currentEmployee);
+
+    const {
+        data,
+        setData,
+        post,
+        put,
+        processing,
+        errors,
+        clearErrors,
+        setError,
+        transform,
+    } = useForm({
         name: '',
         username: '',
         email: '',
@@ -21,29 +40,49 @@ export default function CreateEditModal({
         password_confirmation: '',
     });
 
-    const isEdit = Boolean(employee);
-
     useEffect(() => {
-        setMounted(true);
-    }, []);
+        if (typeof window === 'undefined') return undefined;
 
-    const setData = (field, value) => {
-        setDataState((prev) => ({ ...prev, [field]: value }));
-        if (errors[field]) {
-            setErrors((prev) => {
-                const next = { ...prev };
-                delete next[field];
-                return next;
-            });
+        const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        let frameId1 = 0;
+        let frameId2 = 0;
+        let exitTimer = 0;
+
+        if (show) {
+            setShouldRender(true);
+
+            if (prefersReducedMotion) {
+                setIsVisible(true);
+            } else {
+                frameId1 = window.requestAnimationFrame(() => {
+                    frameId2 = window.requestAnimationFrame(() => {
+                        setIsVisible(true);
+                    });
+                });
+            }
+        } else {
+            setIsVisible(false);
+            exitTimer = window.setTimeout(
+                () => {
+                    setShouldRender(false);
+                },
+                prefersReducedMotion ? 0 : 220
+            );
         }
-    };
+
+        return () => {
+            window.cancelAnimationFrame(frameId1);
+            window.cancelAnimationFrame(frameId2);
+            window.clearTimeout(exitTimer);
+        };
+    }, [show]);
 
     // Isi form saat modal dibuka atau pegawai yang dipilih berubah.
     useEffect(() => {
         if (!show) return;
 
-        setErrors({});
-        setDataState({
+        clearErrors();
+        setData({
             name: employee?.name || '',
             username:
                 employee?.username ||
@@ -56,65 +95,99 @@ export default function CreateEditModal({
         });
     }, [show, employee]);
 
-    if (!show || !mounted) return null;
+    useEffect(() => {
+        if (!show || processing) return undefined;
+
+        const handleKeyDown = (event) => {
+            if (event.key === 'Escape') {
+                clearErrors();
+                onClose();
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [show, processing, onClose, clearErrors]);
+
+    if (typeof document === 'undefined' || !shouldRender) return null;
 
     const closeModal = () => {
         if (processing) return;
 
-        setErrors({});
+        clearErrors();
         onClose();
     };
 
     const handleSubmit = (e) => {
         e.preventDefault();
+        clearErrors();
 
-        const newErrors = {};
         const trimmedName = data.name.trim();
         const trimmedUsername = data.username.trim();
         const emailPrefix = data.email.split('@')[0].trim();
 
+        let hasClientError = false;
+
         if (!trimmedName) {
-            newErrors.name = 'Nama lengkap wajib diisi.';
+            setError('name', 'Nama lengkap wajib diisi.');
+            hasClientError = true;
         }
         if (!trimmedUsername) {
-            newErrors.username = 'Username wajib diisi.';
+            setError('username', 'Username wajib diisi.');
+            hasClientError = true;
         }
         if (!emailPrefix) {
-            newErrors.email = 'Alamat email wajib diisi.';
+            setError('email', 'Alamat email wajib diisi.');
+            hasClientError = true;
         }
         if (!isEdit && data.password.length < 8) {
-            newErrors.password = 'Password minimal 8 karakter.';
+            setError('password', 'Password minimal 8 karakter.');
+            hasClientError = true;
         } else if (
             isEdit &&
             data.password.length > 0 &&
             data.password.length < 8
         ) {
-            newErrors.password = 'Password minimal 8 karakter.';
+            setError('password', 'Password minimal 8 karakter.');
+            hasClientError = true;
         }
         if (data.password !== data.password_confirmation) {
-            newErrors.password_confirmation =
-                'Konfirmasi password tidak cocok.';
+            setError(
+                'password_confirmation',
+                'Konfirmasi password tidak cocok.'
+            );
+            hasClientError = true;
         }
 
-        if (Object.keys(newErrors).length > 0) {
-            setErrors(newErrors);
-            return;
-        }
+        if (hasClientError) return;
 
-        setProcessing(true);
-
-        const payload = {
+        transform((currentData) => ({
             name: trimmedName,
             username: trimmedUsername,
             email: `${emailPrefix}${EMAIL_DOMAIN}`,
-            ...(data.password ? { password: data.password } : {}),
+            ...(currentData.password
+                ? {
+                      password: currentData.password,
+                      password_confirmation: currentData.password_confirmation,
+                  }
+                : {}),
+        }));
+
+        const requestOptions = {
+            preserveScroll: true,
+            onSuccess: () => {
+                clearErrors();
+                if (onSuccess) {
+                    onSuccess(!isEdit);
+                }
+            },
         };
 
-        if (onSave) {
-            onSave(payload);
+        if (isEdit) {
+            put(route('admin.employee-management.update', currentEmployee.id), requestOptions);
+        } else {
+            post(route('admin.employee-management.store'), requestOptions);
         }
-
-        setProcessing(false);
     };
 
     const inputClass =
@@ -127,13 +200,22 @@ export default function CreateEditModal({
 
     const modalContent = (
         <div
-            className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm sm:items-center sm:p-4"
-            onClick={(e) => {
+            inert={isVisible ? undefined : ''}
+            className={`fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity duration-[260ms] ease-out motion-reduce:transition-none sm:items-center sm:p-4 ${
+                isVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+            }`}
+            onMouseDown={(e) => {
                 if (e.target === e.currentTarget) closeModal();
             }}
         >
             <div
-                className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-7"
+                role="dialog"
+                aria-modal="true"
+                className={`relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-2xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none sm:max-h-[calc(100dvh-2rem)] sm:p-7 ${
+                    isVisible
+                        ? 'translate-y-0 scale-100 opacity-100 duration-[300ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+                        : 'translate-y-2.5 scale-[0.96] opacity-0 duration-[200ms] ease-in'
+                }`}
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* HEADER */}
