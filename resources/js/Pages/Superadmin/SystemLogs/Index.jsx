@@ -22,6 +22,12 @@ const roleOptions = [
     'Pegawai',
 ];
 
+const EXPORT_PERIOD_OPTIONS = [
+    { value: '7hari', label: '7 Hari Terakhir' },
+    { value: '30hari', label: '30 Hari Terakhir' },
+    { value: 'semua', label: 'Semua Data' },
+];
+
 function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max-w-2xl', children }) {
     const [shouldRender, setShouldRender] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
@@ -139,6 +145,25 @@ function escapeHtml(value) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+// Menambahkan prefix scope ke setiap selector CSS agar style laporan PDF
+// tidak bocor ke halaman utama. Selector "body" dipetakan ke elemen root laporan.
+function scopePdfCss(css, scope) {
+    return String(css || '')
+        .replace(/@page\s*\{[^}]*\}/g, '')
+        .replace(/(^|\})\s*([^{}@]+)\{/g, (_, close, selectors) => {
+            const scoped = selectors
+                .split(',')
+                .map((selector) => selector.trim())
+                .filter(Boolean)
+                .map((selector) =>
+                    selector === 'body' || selector === 'html' ? scope : `${scope} ${selector}`
+                )
+                .join(', ');
+
+            return `${close}\n${scoped} {`;
+        });
 }
 
 function getEventTone(event) {
@@ -1172,8 +1197,8 @@ export default function SystemLogsIndex({
         }
     };
 
-    // --- 3. EXPORT PDF (A4 LANDSCAPE LENGKAP SEMUA 8 KOLOM) ---
-    const exportPDF = () => {
+    // --- 3. EXPORT PDF (A4 LANDSCAPE LENGKAP SEMUA 8 KOLOM + LOGO.WEBP) ---
+    const exportPDF = async () => {
         if (logsForExport.length === 0) {
             setToast({
                 id: Date.now(),
@@ -1188,6 +1213,7 @@ export default function SystemLogsIndex({
             dateStyle: 'long',
             timeStyle: 'short',
         });
+        const logoUrl = `${window.location.origin}/assets/logo.webp`;
 
         const logNameRowsHtml = recapBreakdown.byLogName
             .map(
@@ -1277,10 +1303,10 @@ export default function SystemLogsIndex({
                     }
                     .kop-brand { display: flex; align-items: center; gap: 10px; }
                     .kop-logo {
-                        width: 32px; height: 32px; border-radius: 7px;
-                        background: #8B0F14; color: #FFFFFF;
-                        display: flex; align-items: center; justify-content: center;
-                        font-weight: 800; font-size: 11pt;
+                        width: 42px;
+                        height: 42px;
+                        object-fit: contain;
+                        flex-shrink: 0;
                     }
                     .kop-title { font-size: 12pt; font-weight: 800; color: #262626; }
                     .kop-sub { font-size: 7.5pt; color: #7F8C8D; }
@@ -1407,7 +1433,7 @@ export default function SystemLogsIndex({
             <body>
                 <div class="kop">
                     <div class="kop-brand">
-                        <div class="kop-logo">SV</div>
+                        <img src="${escapeHtml(logoUrl)}" alt="Logo SIVALDEN" class="kop-logo" />
                         <div>
                             <div class="kop-title">SIVALDEN</div>
                             <div class="kop-sub">Sistem Validasi Dokumen Elektronik · Pemerintah Kota Denpasar</div>
@@ -1513,38 +1539,95 @@ export default function SystemLogsIndex({
         `;
 
         setShowExportModal(false);
+        setIsExporting(true);
 
-        const iframe = document.createElement('iframe');
-        iframe.style.position = 'fixed';
-        iframe.style.right = '0';
-        iframe.style.bottom = '0';
-        iframe.style.width = '0';
-        iframe.style.height = '0';
-        iframe.style.border = '0';
-        document.body.appendChild(iframe);
+        const EXPORT_ROOT_ID = 'sivalden-pdf-export-temp';
+        let hostElement = null;
+        let overlayStyle = null;
 
-        const doc = iframe.contentDocument || iframe.contentWindow?.document;
-        if (doc) {
-            doc.open();
-            doc.write(printHtml);
-            doc.close();
+        try {
+            // Import dinamis agar library hanya dimuat saat ekspor PDF digunakan.
+            const html2pdfModule = await import('html2pdf.js');
+            const html2pdf = html2pdfModule.default || html2pdfModule;
+
+            const parsedHtml = new DOMParser().parseFromString(printHtml, 'text/html');
+
+            // Host: dipindah jauh di luar layar. Posisi fixed hanya di host,
+            // jadi tidak ikut ter-clone oleh html2pdf.
+            hostElement = document.createElement('div');
+            hostElement.setAttribute('aria-hidden', 'true');
+            hostElement.style.cssText =
+                'position:fixed;left:-10000px;top:0;width:277mm;pointer-events:none;';
+
+            // Elemen yang diberikan ke html2pdf: block biasa, tanpa position fixed.
+            const reportElement = document.createElement('div');
+            reportElement.id = EXPORT_ROOT_ID;
+            reportElement.style.cssText = 'width:277mm;background:#FFFFFF;';
+
+            // CSS laporan di-scope ke #sivalden-pdf-export-temp supaya tidak
+            // menimpa th/td/table/body milik halaman System Logs.
+            const reportStyle = document.createElement('style');
+            reportStyle.textContent = Array.from(parsedHtml.querySelectorAll('style'))
+                .map((styleNode) => scopePdfCss(styleNode.textContent, `#${EXPORT_ROOT_ID}`))
+                .join('\n');
+            reportElement.appendChild(reportStyle);
+
+            const reportBody = document.createElement('div');
+            reportBody.innerHTML = parsedHtml.body.innerHTML;
+            reportElement.appendChild(reportBody);
+
+            hostElement.appendChild(reportElement);
+            document.body.appendChild(hostElement);
+
+            // Sembunyikan overlay bawaan html2pdf (hanya efek visual di layar,
+            // tidak memengaruhi hasil render ke PDF).
+            overlayStyle = document.createElement('style');
+            overlayStyle.textContent =
+                '.html2pdf__overlay{opacity:0!important;pointer-events:none!important;}';
+            document.head.appendChild(overlayStyle);
+
+            // Tunggu logo selesai dimuat sebelum proses konversi.
+            const logoImg = reportElement.querySelector('.kop-logo');
+            if (logoImg && !logoImg.complete) {
+                await new Promise((resolve) => {
+                    logoImg.onload = resolve;
+                    logoImg.onerror = resolve;
+                    window.setTimeout(resolve, 2000);
+                });
+            }
+
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            await html2pdf()
+                .set({
+                    margin: 10,
+                    filename: `sivalden-system-logs-${exportPeriod}-${dateStamp}.pdf`,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: {
+                        scale: 2,
+                        useCORS: true,
+                        backgroundColor: '#FFFFFF',
+                        logging: false,
+                    },
+                    jsPDF: {
+                        unit: 'mm',
+                        format: 'a4',
+                        orientation: 'landscape',
+                    },
+                    pagebreak: {
+                        mode: ['css', 'legacy'],
+                        avoid: ['tr'],
+                    },
+                })
+                .from(reportElement)
+                .save();
+        } catch (error) {
+            // Error hanya dicatat di console, tanpa toast merah.
+            console.error('Proses ekspor PDF mengalami error:', error);
+        } finally {
+            if (hostElement) hostElement.remove();
+            if (overlayStyle) overlayStyle.remove();
+            setIsExporting(false);
         }
-
-        setToast({
-            id: Date.now(),
-            type: 'success',
-            message: 'Dialog cetak PDF siap. Pilih "Save as PDF" untuk menyimpan laporan.',
-        });
-
-        window.setTimeout(() => {
-            iframe.contentWindow?.focus();
-            iframe.contentWindow?.print();
-            window.setTimeout(() => {
-                if (document.body.contains(iframe)) {
-                    document.body.removeChild(iframe);
-                }
-            }, 1500);
-        }, 250);
     };
 
     const selectClass =
@@ -1604,7 +1687,7 @@ export default function SystemLogsIndex({
 
                     {/* Log table */}
                     <section className="mt-8 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-shadow duration-200 hover:shadow-md">
-                        {/* Header Tabel, Search Bar, dan Tombol Ekspor CSV */}
+                        {/* Header Tabel, Search Bar, dan Tombol Cetak/Ekspor */}
                         <div className="flex min-w-0 flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-6">
                             <div className="min-w-0">
                                 <h2 className="font-montserrat text-base font-bold text-[#262626]">
@@ -1616,7 +1699,7 @@ export default function SystemLogsIndex({
                                 </p>
                             </div>
 
-                            {/* Search + Ekspor CSV */}
+                            {/* Search + Cetak & Ekspor Rekap */}
                             <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
                                 <div className="relative w-full min-w-0 sm:w-64 lg:w-72">
                                     <svg
@@ -1641,24 +1724,12 @@ export default function SystemLogsIndex({
 
                                 <button
                                     type="button"
-                                    onClick={exportCSV}
-                                    disabled={paginatedLogs.length === 0 || isLoading}
+                                    onClick={() => setShowExportModal(true)}
+                                    disabled={sourceLogsForExport.length === 0 || isLoading}
                                     className="inline-flex h-[38px] w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                                 >
-                                    <svg
-                                        className="h-4 w-4"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                        stroke="currentColor"
-                                        strokeWidth={2}
-                                    >
-                                        <path
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"
-                                        />
-                                    </svg>
-                                    Ekspor CSV
+                                    <DownloadIcon />
+                                    Cetak / Ekspor
                                 </button>
                             </div>
                         </div>
