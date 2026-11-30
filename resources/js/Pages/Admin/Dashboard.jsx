@@ -1,5 +1,4 @@
-
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Head, Link } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { PageHeader } from '@/Components/AdminUI';
@@ -240,6 +239,35 @@ export default function AdminDashboard({
     recentDocuments = [],
     recentActivities = [],
 }) {
+    const [isEntered, setIsEntered] = useState(false);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            setIsEntered(true);
+            return undefined;
+        }
+
+        let frameId1 = 0;
+        let frameId2 = 0;
+
+        frameId1 = window.requestAnimationFrame(() => {
+            frameId2 = window.requestAnimationFrame(() => {
+                setIsEntered(true);
+            });
+        });
+
+        return () => {
+            window.cancelAnimationFrame(frameId1);
+            window.cancelAnimationFrame(frameId2);
+        };
+    }, []);
+
+    const glideTransitionClass = `transform-gpu transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        isEntered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2.5'
+    }`;
+
     const total = Number(stats.total ?? 0);
     const valid = Number(stats.valid ?? 0);
     const revoked = Number(stats.revoked ?? 0);
@@ -262,215 +290,221 @@ export default function AdminDashboard({
         <AdminLayout>
             <Head title="Dashboard Admin" />
 
-            <PageHeader
-                title={`Dashboard Admin ${bidang}`}
-                description={`Pantau dokumen, aktivitas pegawai, dan status keabsahan dokumen pada bidang ${bidang}.`}
-            />
-
-            {/* Ruang lingkup bidang */}
-            <section className="group mt-6 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-5">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14] transition-transform duration-200 group-hover:scale-110">
-                            <Icon
-                                name="building"
-                                className="h-5 w-5"
-                            />
-                        </span>
-
-                        <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
-                                Ruang Lingkup Bidang
-                            </p>
-
-                            <p className="mt-1 truncate font-montserrat text-sm font-bold text-[#262626]">
-                                {bidang}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Statistik khusus bidang */}
-            <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-                <StatCard
-                    label="Total Dokumen"
-                    value={total}
-                    detail={`Seluruh dokumen pada bidang ${bidang}`}
-                    icon="document"
-                    tone="maroon"
-                />
-
-                <StatCard
-                    label="Dokumen Valid"
-                    value={valid}
-                    detail="Sudah ditandatangani"
-                    icon="check"
-                    tone="green"
-                />
-
-                <div className="col-span-2 lg:col-span-1">
-                    <StatCard
-                        label="Dokumen Dicabut"
-                        value={revoked}
-                        detail="Tidak lagi berlaku"
-                        icon="shield"
-                        tone="red"
+            <div className="w-full min-w-0">
+                <div className={glideTransitionClass}>
+                    <PageHeader
+                        title={`Dashboard Admin ${bidang}`}
+                        description={`Pantau dokumen, aktivitas pegawai, dan status keabsahan dokumen pada bidang ${bidang}.`}
                     />
                 </div>
-            </section>
 
-            {/* Dokumen dan aktivitas bidang */}
-            <section className="mt-8 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,.85fr)]">
+                <div className={glideTransitionClass}>
+                    {/* Ruang lingkup bidang */}
+                    <section className="group mt-6 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-5">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex min-w-0 items-center gap-3">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14] transition-transform duration-200 group-hover:scale-110">
+                                    <Icon
+                                        name="building"
+                                        className="h-5 w-5"
+                                    />
+                                </span>
 
-                {/* Panel dokumen terbaru */}
-                <div className="min-w-0 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-shadow duration-200 hover:shadow-md">
-                    <div className="p-4 sm:p-6">
-                        <PanelHeader
-                            title="Dokumen Terbaru"
-                            subtitle={`Dokumen terbaru yang diunggah oleh pegawai bidang ${bidang}`}
-                            action={
-                                <Link
-                                    href="/admin/document-management"
-                                    className="w-fit text-[11px] font-semibold text-[#8B0F14] transition-colors hover:text-[#E6001A] hover:underline"
-                                >
-                                    Kelola dokumen
-                                </Link>
-                            }
-                        />
-                    </div>
+                                <div className="min-w-0">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
+                                        Ruang Lingkup Bidang
+                                    </p>
 
-                    {safeDocuments.length === 0 ? (
-                        <div className="px-6 py-10 text-center text-xs text-[#7F8C8D]">
-                            Belum ada dokumen pada bidang {bidang}.
+                                    <p className="mt-1 truncate font-montserrat text-sm font-bold text-[#262626]">
+                                        {bidang}
+                                    </p>
+                                </div>
+                            </div>
                         </div>
-                    ) : (
-                        <>
-                            {/* Tampilan mobile */}
-                            <div className="divide-y divide-[#E5E7EB] md:hidden">
-                                {safeDocuments.map((doc) => (
-                                    <article
-                                        key={doc.id}
-                                        className="group space-y-2 p-4 transition-colors duration-200 hover:bg-[#FCEBEC]/20"
-                                    >
-                                        <p className="break-words text-xs font-bold text-[#262626] transition-colors group-hover:text-[#8B0F14]">
-                                            {doc.name}
-                                        </p>
+                    </section>
 
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <span className="text-[10px] text-[#7F8C8D]">
-                                                {doc.owner} · {formatDateTime(doc.created_at)}
+                    {/* Statistik khusus bidang */}
+                    <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                        <StatCard
+                            label="Total Dokumen"
+                            value={total}
+                            detail={`Seluruh dokumen pada bidang ${bidang}`}
+                            icon="document"
+                            tone="maroon"
+                        />
+
+                        <StatCard
+                            label="Dokumen Valid"
+                            value={valid}
+                            detail="Sudah ditandatangani"
+                            icon="check"
+                            tone="green"
+                        />
+
+                        <div className="col-span-2 lg:col-span-1">
+                            <StatCard
+                                label="Dokumen Dicabut"
+                                value={revoked}
+                                detail="Tidak lagi berlaku"
+                                icon="shield"
+                                tone="red"
+                            />
+                        </div>
+                    </section>
+
+                    {/* Dokumen dan aktivitas bidang */}
+                    <section className="mt-8 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,.85fr)]">
+
+                        {/* Panel dokumen terbaru */}
+                        <div className="min-w-0 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-shadow duration-200 hover:shadow-md">
+                            <div className="p-4 sm:p-6">
+                                <PanelHeader
+                                    title="Dokumen Terbaru"
+                                    subtitle={`Dokumen terbaru yang diunggah oleh pegawai bidang ${bidang}`}
+                                    action={
+                                        <Link
+                                            href="/admin/document-management"
+                                            className="w-fit text-[11px] font-semibold text-[#8B0F14] transition-colors hover:text-[#E6001A] hover:underline"
+                                        >
+                                            Kelola dokumen
+                                        </Link>
+                                    }
+                                />
+                            </div>
+
+                            {safeDocuments.length === 0 ? (
+                                <div className="px-6 py-10 text-center text-xs text-[#7F8C8D]">
+                                    Belum ada dokumen pada bidang {bidang}.
+                                </div>
+                            ) : (
+                                <>
+                                    {/* Tampilan mobile */}
+                                    <div className="divide-y divide-[#E5E7EB] md:hidden">
+                                        {safeDocuments.map((doc) => (
+                                            <article
+                                                key={doc.id}
+                                                className="group space-y-2 p-4 transition-colors duration-200 hover:bg-[#FCEBEC]/20"
+                                            >
+                                                <p className="break-words text-xs font-bold text-[#262626] transition-colors group-hover:text-[#8B0F14]">
+                                                    {doc.name}
+                                                </p>
+
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="text-[10px] text-[#7F8C8D]">
+                                                        {doc.owner} · {formatDateTime(doc.created_at)}
+                                                    </span>
+
+                                                    <StatusBadge status={doc.status} />
+                                                </div>
+                                            </article>
+                                        ))}
+                                    </div>
+
+                                    {/* Tampilan desktop */}
+                                    <div className="hidden overflow-x-auto md:block">
+                                        <table className="w-full min-w-[620px] text-left text-xs">
+                                            <thead className="bg-[#F9FAFB] text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
+                                                <tr>
+                                                    <th className="px-5 py-3">
+                                                        Dokumen
+                                                    </th>
+                                                    <th className="px-5 py-3">
+                                                        Pegawai
+                                                    </th>
+                                                    <th className="px-5 py-3">
+                                                        Tanggal
+                                                    </th>
+                                                    <th className="px-5 py-3">
+                                                        Status
+                                                    </th>
+                                                </tr>
+                                            </thead>
+
+                                            <tbody className="divide-y divide-[#E5E7EB]">
+                                                {safeDocuments.map((doc) => (
+                                                    <tr
+                                                        key={doc.id}
+                                                        className="transition-colors duration-150 hover:bg-[#FCEBEC]/30"
+                                                    >
+                                                        <td className="px-5 py-4">
+                                                            <b className="break-words font-semibold text-[#262626]">
+                                                                {doc.name}
+                                                            </b>
+                                                        </td>
+
+                                                        <td className="px-5 py-4 text-[#525252]">
+                                                            {doc.owner}
+                                                        </td>
+
+                                                        <td className="px-5 py-4 text-[10px] text-[#7F8C8D]">
+                                                            {formatDateTime(doc.created_at)}
+                                                        </td>
+
+                                                        <td className="px-5 py-4">
+                                                            <StatusBadge status={doc.status} />
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </>
+                            )}
+                        </div>
+
+                        {/* Panel aktivitas terbaru */}
+                        <div className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+                            <PanelHeader
+                                title="Aktivitas Terbaru"
+                                subtitle="Perubahan terakhir pada dokumen bidang."
+                            />
+
+                            {safeActivities.length === 0 ? (
+                                <div className="py-10 text-center text-xs text-[#7F8C8D]">
+                                    Belum ada aktivitas dokumen terbaru.
+                                </div>
+                            ) : (
+                                <div className="mt-4 space-y-3">
+                                    {safeActivities.map((activity) => (
+                                        <div
+                                            key={activity.id}
+                                            className="group flex min-w-0 gap-3 rounded-xl border border-transparent p-2 transition-all duration-200 hover:border-[#E5E7EB] hover:bg-[#FAFAFA]"
+                                        >
+                                            <span
+                                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110 ${
+                                                    activityTones[activity.tone] ||
+                                                    activityTones.maroon
+                                                }`}
+                                            >
+                                                <Icon
+                                                    name={activity.icon}
+                                                    className="h-4 w-4"
+                                                />
                                             </span>
 
-                                            <StatusBadge status={doc.status} />
+                                            <div className="min-w-0 flex-1 border-b border-[#F0F1F2] pb-3 last:border-0 last:pb-0">
+                                                <p className="text-xs font-semibold text-[#262626]">
+                                                    {activity.title}
+                                                </p>
+
+                                                <p className="mt-1 break-words text-[10px] leading-4 text-[#7F8C8D]">
+                                                    {activity.description}
+                                                </p>
+
+                                                <p className="mt-1 text-[10px] text-[#9CA3AF]">
+                                                    {activity.actor}
+                                                    {' · '}
+                                                    {formatTimeOnly(activity.created_at)}
+                                                </p>
+                                            </div>
                                         </div>
-                                    </article>
-                                ))}
-                            </div>
-
-                            {/* Tampilan desktop */}
-                            <div className="hidden overflow-x-auto md:block">
-                                <table className="w-full min-w-[620px] text-left text-xs">
-                                    <thead className="bg-[#F9FAFB] text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
-                                        <tr>
-                                            <th className="px-5 py-3">
-                                                Dokumen
-                                            </th>
-                                            <th className="px-5 py-3">
-                                                Pegawai
-                                            </th>
-                                            <th className="px-5 py-3">
-                                                Tanggal
-                                            </th>
-                                            <th className="px-5 py-3">
-                                                Status
-                                            </th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody className="divide-y divide-[#E5E7EB]">
-                                        {safeDocuments.map((doc) => (
-                                            <tr
-                                                key={doc.id}
-                                                className="transition-colors duration-150 hover:bg-[#FCEBEC]/30"
-                                            >
-                                                <td className="px-5 py-4">
-                                                    <b className="break-words font-semibold text-[#262626]">
-                                                        {doc.name}
-                                                    </b>
-                                                </td>
-
-                                                <td className="px-5 py-4 text-[#525252]">
-                                                    {doc.owner}
-                                                </td>
-
-                                                <td className="px-5 py-4 text-[10px] text-[#7F8C8D]">
-                                                    {formatDateTime(doc.created_at)}
-                                                </td>
-
-                                                <td className="px-5 py-4">
-                                                    <StatusBadge status={doc.status} />
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </>
-                    )}
-                </div>
-
-                {/* Panel aktivitas terbaru */}
-                <div className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
-                    <PanelHeader
-                        title="Aktivitas Terbaru"
-                        subtitle="Perubahan terakhir pada dokumen bidang."
-                    />
-
-                    {safeActivities.length === 0 ? (
-                        <div className="py-10 text-center text-xs text-[#7F8C8D]">
-                            Belum ada aktivitas dokumen terbaru.
-                        </div>
-                    ) : (
-                        <div className="mt-4 space-y-3">
-                            {safeActivities.map((activity) => (
-                                <div
-                                    key={activity.id}
-                                    className="group flex min-w-0 gap-3 rounded-xl border border-transparent p-2 transition-all duration-200 hover:border-[#E5E7EB] hover:bg-[#FAFAFA]"
-                                >
-                                    <span
-                                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110 ${
-                                            activityTones[activity.tone] ||
-                                            activityTones.maroon
-                                        }`}
-                                    >
-                                        <Icon
-                                            name={activity.icon}
-                                            className="h-4 w-4"
-                                        />
-                                    </span>
-
-                                    <div className="min-w-0 flex-1 border-b border-[#F0F1F2] pb-3 last:border-0 last:pb-0">
-                                        <p className="text-xs font-semibold text-[#262626]">
-                                            {activity.title}
-                                        </p>
-
-                                        <p className="mt-1 break-words text-[10px] leading-4 text-[#7F8C8D]">
-                                            {activity.description}
-                                        </p>
-
-                                        <p className="mt-1 text-[10px] text-[#9CA3AF]">
-                                            {activity.actor}
-                                            {' · '}
-                                            {formatTimeOnly(activity.created_at)}
-                                        </p>
-                                    </div>
+                                    ))}
                                 </div>
-                            ))}
+                            )}
                         </div>
-                    )}
+                    </section>
                 </div>
-            </section>
+            </div>
         </AdminLayout>
     );
 }

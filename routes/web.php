@@ -64,9 +64,22 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::delete('/admin/employee-management/{employee}', [AdminEmployeeManagementController::class, 'destroy'])->name('admin.employee-management.destroy');
     
     
+    Route::prefix('admin/document-management')
+    ->name('admin.document-management.')
+    ->group(function () {
+        // Redirect URL induk dari sidebar ke halaman kategori
+        Route::redirect('/', '/admin/document-management/categories')->name('index');
+
+        Route::get('/categories', function () {
+            return inertia('Admin/DocumentManagement/Categories/Index');
+        })->name('categories.index');
+
+        Route::get('/revocations', function () {
+            return inertia('Admin/DocumentManagement/Revocations/Index');
+        })->name('revocations.index');
+    });
     Route::get('/admin/document-recap', function () { return Inertia::render('Admin/DocumentRecap/Index'); })->name('admin.document-recap.index');
     Route::get('/admin/document-activity-log', function () { return Inertia::render('Admin/DocumentActivityLog/Index'); })->name('admin.document-activity-log.index');
-    Route::get('/admin/document-management', function () { return Inertia::render('Admin/DocumentManagement/Index'); })->name('admin.document-management.index');
     Route::get('/admin/document-revoke', function () { return Inertia::render('Admin/DocumentRevoke/Index'); })->name('admin.document-revoke.index');
 });
 // Route Employee

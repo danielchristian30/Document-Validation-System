@@ -16,8 +16,25 @@ class Category extends Model
     use HasFactory, HasUuids, LogsActivity;
 
     protected $fillable = [
+        'bidang',
         'name',
+        'is_active',
+        'deactivated_at',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+            'deactivated_at' => 'datetime'
+        ];
+    }
+    
+    // Relasi: satu kategori bisa memiliki banyak dokumen
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class, 'category_id');
+    }
 
     /**
      * Konfigurasi pencatatan activity log untuk model Category.
@@ -25,8 +42,13 @@ class Category extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->useLogName('default')          
-            ->logFillable()                 
+            ->useLogName('document-category-activity')          
+            ->logOnly([
+                'bidang',
+                'name',
+                'is_active',
+                'deactivated_at',
+            ])                 
             ->logOnlyDirty()                
             ->dontSubmitEmptyLogs()         
             ->setDescriptionForEvent(function (string $eventName) {
@@ -47,11 +69,5 @@ class Category extends Model
         $activity->properties = $activity->properties->merge(
             AuditLogger::requestMetadata()
         );
-    }
-
-    // Relasi: satu kategori bisa memiliki banyak dokumen
-    public function documents(): HasMany
-    {
-        return $this->hasMany(Document::class);
     }
 }

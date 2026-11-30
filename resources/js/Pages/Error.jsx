@@ -111,14 +111,14 @@ export default function ErrorPage({ status = 404, message = null }) {
                         </p>
 
                         <div className="mt-10 flex flex-col gap-3.5 sm:flex-row sm:flex-wrap sm:items-center">
-                            {config.primaryAction === 'home' && (
+                            {/* {config.primaryAction === 'home' && (
                                 <Link
                                     href={homeUrl}
                                     className="inline-flex items-center justify-center rounded-[8px] bg-[#8B0F14] px-7 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F]"
                                 >
                                     {user ? 'Kembali ke Dashboard' : 'Kembali ke Beranda'}
                                 </Link>
-                            )}
+                            )} */}
 
                             {config.primaryAction === 'login' && (
                                 <a
