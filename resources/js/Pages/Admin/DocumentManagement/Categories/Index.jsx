@@ -1,65 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { PageHeader } from '@/Components/AdminUI';
-
-const INITIAL_CATEGORIES = [
-    {
-        id: 1,
-        name: 'Surat Keputusan (SK)',
-        description: 'Keputusan resmi kepala dinas atau ketua tim pelaksana kegiatan.',
-        documents_count: 24,
-        is_active: true,
-        created_at: '2026-09-10T08:30:00',
-        deactivated_at: null,
-    },
-    {
-        id: 2,
-        name: 'Nota Dinas',
-        description: 'Komunikasi internal antarbidang terkait koordinasi teknis dan administrasi.',
-        documents_count: 41,
-        is_active: true,
-        created_at: '2026-09-12T10:15:00',
-        deactivated_at: null,
-    },
-    {
-        id: 3,
-        name: 'Berita Acara Serah Terima (BAST)',
-        description: 'Dokumen pengesahan serah terima hasil pekerjaan, aset, atau data statistik.',
-        documents_count: 18,
-        is_active: true,
-        created_at: '2026-09-15T14:20:00',
-        deactivated_at: null,
-    },
-    {
-        id: 4,
-        name: 'Surat Tugas',
-        description: 'Penugasan resmi pegawai untuk kegiatan lapangan, rapat koordinasi, atau workshop.',
-        documents_count: 33,
-        is_active: true,
-        created_at: '2026-10-01T09:00:00',
-        deactivated_at: null,
-    },
-    {
-        id: 5,
-        name: 'Laporan Evaluasi Kegiatan',
-        description: 'Laporan berkala hasil evaluasi program kerja dan capaian indikator bidang.',
-        documents_count: 12,
-        is_active: true,
-        created_at: '2026-10-14T11:45:00',
-        deactivated_at: null,
-    },
-    {
-        id: 6,
-        name: 'Surat Edaran Internal (Lama)',
-        description: 'Format surat edaran versi sebelumnya yang sudah digantikan tata naskah baru.',
-        documents_count: 5,
-        is_active: false,
-        created_at: '2026-08-05T08:00:00',
-        deactivated_at: '2026-10-20T16:10:00',
-    },
-];
 
 const NAV_DIRECTION_KEY = 'sivalden_doc_mgmt_nav_dir';
 
@@ -350,8 +293,8 @@ function ActionButton({ category, isOpen = false, onClick }) {
     );
 }
 
-function DocumentCategoriesIndex({ bidang: propBidang = null }) {
-    const { auth } = usePage().props;
+function DocumentCategoriesIndex({ categories = [], bidang: propBidang = null }) {
+    const { auth, flash } = usePage().props;
     const bidang = propBidang || auth?.user?.bidang || auth?.user?.division || 'Bidang Statistik';
 
     const [slideDirection] = useState(() => {
@@ -362,7 +305,6 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
     });
     const [isEntered, setIsEntered] = useState(false);
 
-    const [categories, setCategories] = useState(INITIAL_CATEGORIES);
     const [mounted, setMounted] = useState(false);
     const [toast, setToast] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
@@ -381,10 +323,7 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
     const [showDetailModal, setShowDetailModal] = useState(false);
     const [showStatusModal, setShowStatusModal] = useState(false);
 
-    const [formData, setFormData] = useState({
-        name: '',
-        description: '',
-    });
+    const [categoryName, setCategoryName] = useState('');
     const [formErrors, setFormErrors] = useState({});
     const [processing, setProcessing] = useState(false);
 
@@ -412,6 +351,22 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
             window.cancelAnimationFrame(tabFrameRef.current.frame2);
         };
     }, []);
+
+    useEffect(() => {
+        if (flash?.success) {
+            setToast({
+                id: Date.now(),
+                type: 'success',
+                message: flash.success,
+            });
+        } else if (flash?.error) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: flash.error,
+            });
+        }
+    }, [flash]);
 
     useEffect(() => {
         if (!toast || toast.type === 'loading') return;
@@ -475,10 +430,7 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
 
         return currentCategories.filter((item) => {
             if (!keyword) return true;
-
-            return [item.name, item.description]
-                .filter(Boolean)
-                .some((value) => String(value).toLowerCase().includes(keyword));
+            return String(item.name || '').toLowerCase().includes(keyword);
         });
     }, [currentCategories, searchQuery]);
 
@@ -527,7 +479,7 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
 
     const openAddModal = () => {
         setSelectedCategory(null);
-        setFormData({ name: '', description: '' });
+        setCategoryName('');
         setFormErrors({});
         setShowFormModal(true);
         closeDropdown();
@@ -535,10 +487,7 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
 
     const openEditModal = (category) => {
         setSelectedCategory(category);
-        setFormData({
-            name: category.name || '',
-            description: category.description || '',
-        });
+        setCategoryName(category.name || '');
         setFormErrors({});
         setShowFormModal(true);
         closeDropdown();
@@ -560,19 +509,14 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
         event.preventDefault();
         if (processing) return;
 
-        const errors = {};
-        const trimmedName = formData.name.trim();
-
+        const trimmedName = categoryName.trim();
         if (!trimmedName) {
-            errors.name = 'Nama kategori wajib diisi.';
-        }
-
-        if (Object.keys(errors).length > 0) {
-            setFormErrors(errors);
+            setFormErrors({ name: 'Nama kategori wajib diisi.' });
             return;
         }
 
         setProcessing(true);
+        setFormErrors({});
         setToast({
             id: Date.now(),
             type: 'loading',
@@ -581,47 +525,40 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
                 : 'Sedang menyimpan kategori dokumen baru...',
         });
 
-        window.setTimeout(() => {
-            if (selectedCategory) {
-                setCategories((prev) =>
-                    prev.map((item) =>
-                        item.id === selectedCategory.id
-                            ? {
-                                  ...item,
-                                  name: trimmedName,
-                                  description: formData.description.trim(),
-                              }
-                            : item
-                    )
-                );
+        const options = {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (!selectedCategory) {
+                    switchTab('active');
+                }
+                setShowFormModal(false);
+                setSelectedCategory(null);
+                setCategoryName('');
+            },
+            onError: (errors) => {
+                setFormErrors(errors);
                 setToast({
                     id: Date.now(),
-                    type: 'success',
-                    message: `Kategori "${trimmedName}" berhasil diperbarui.`,
+                    type: 'error',
+                    message: errors.name || 'Periksa kembali data kategori yang dimasukkan.',
                 });
-            } else {
-                const newCategory = {
-                    id: Date.now(),
-                    name: trimmedName,
-                    description: formData.description.trim(),
-                    documents_count: 0,
-                    is_active: true,
-                    created_at: new Date().toISOString(),
-                    deactivated_at: null,
-                };
-                setCategories((prev) => [newCategory, ...prev]);
-                switchTab('active');
-                setToast({
-                    id: Date.now(),
-                    type: 'success',
-                    message: `Kategori "${trimmedName}" berhasil ditambahkan.`,
-                });
-            }
+            },
+            onFinish: () => setProcessing(false),
+        };
 
-            setProcessing(false);
-            setShowFormModal(false);
-            setSelectedCategory(null);
-        }, 400);
+        if (selectedCategory) {
+            router.put(
+                route('admin.document-management.categories.update', selectedCategory.id),
+                { name: trimmedName },
+                options
+            );
+        } else {
+            router.post(
+                route('admin.document-management.categories.store'),
+                { name: trimmedName },
+                options
+            );
+        }
     };
 
     const handleConfirmStatus = () => {
@@ -629,32 +566,32 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
 
         const nextActive = !isCategoryActive(selectedCategory);
         setProcessing(true);
+        setToast({
+            id: Date.now(),
+            type: 'loading',
+            message: nextActive
+                ? `Mengaktifkan kembali kategori "${selectedCategory.name}"...`
+                : `Menonaktifkan kategori "${selectedCategory.name}"...`,
+        });
 
-        window.setTimeout(() => {
-            setCategories((prev) =>
-                prev.map((item) =>
-                    item.id === selectedCategory.id
-                        ? {
-                              ...item,
-                              is_active: nextActive,
-                              deactivated_at: nextActive ? null : new Date().toISOString(),
-                          }
-                        : item
-                )
-            );
-
-            setToast({
-                id: Date.now(),
-                type: 'success',
-                message: nextActive
-                    ? `Kategori "${selectedCategory.name}" berhasil diaktifkan kembali.`
-                    : `Kategori "${selectedCategory.name}" berhasil dinonaktifkan.`,
-            });
-
-            setProcessing(false);
-            setShowStatusModal(false);
-            setSelectedCategory(null);
-        }, 350);
+        router.delete(
+            route('admin.document-management.categories.destroy', selectedCategory.id),
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setShowStatusModal(false);
+                    setSelectedCategory(null);
+                },
+                onError: () => {
+                    setToast({
+                        id: Date.now(),
+                        type: 'error',
+                        message: 'Gagal memperbarui status kategori dokumen.',
+                    });
+                },
+                onFinish: () => setProcessing(false),
+            }
+        );
     };
 
     return (
@@ -901,15 +838,13 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
                                     paginatedCategories.map((category) => (
                                         <article key={category.id} className="space-y-3 p-4">
                                             <div className="flex min-w-0 items-start justify-between gap-3">
-                                                <div className="flex min-w-0 items-center gap-3">
-                                                    <div className="min-w-0">
-                                                        <p className="break-words font-montserrat text-sm font-bold text-[#262626]">
-                                                            {category.name}
-                                                        </p>
-                                                        <p className="mt-0.5 text-[11px] text-[#7F8C8D]">
-                                                            {category.documents_count ?? 0} dokumen terkait
-                                                        </p>
-                                                    </div>
+                                                <div className="min-w-0">
+                                                    <p className="break-words font-montserrat text-sm font-bold text-[#262626]">
+                                                        {category.name}
+                                                    </p>
+                                                    <p className="mt-0.5 text-[11px] font-medium text-[#7F8C8D]">
+                                                        {category.documents_count ?? 0} dokumen terdaftar
+                                                    </p>
                                                 </div>
                                                 <ActionButton
                                                     category={category}
@@ -917,10 +852,6 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
                                                     onClick={(event) => toggleDropdown(category.id, event)}
                                                 />
                                             </div>
-
-                                            <p className="break-words text-xs leading-relaxed text-[#525252]">
-                                                {category.description || '-'}
-                                            </p>
 
                                             <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[#F9FAFB] p-3 text-xs">
                                                 <div className="min-w-0">
@@ -956,11 +887,11 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
 
                             {/* DESKTOP / TABLET TABLE */}
                             <div className="hidden overflow-x-auto md:block">
-                                <table className="w-full min-w-[820px] text-left text-xs font-dmsans">
+                                <table className="w-full min-w-[760px] text-left text-xs font-dmsans">
                                     <thead className="bg-[#F5F5F5] font-montserrat text-[11px] font-bold uppercase tracking-wider text-[#7F8C8D]">
                                         <tr>
                                             <th className="px-6 py-3.5">Nama Kategori</th>
-                                            <th className="px-6 py-3.5">Deskripsi</th>
+                                            <th className="px-6 py-3.5">Jumlah Dokumen</th>
                                             {activeTab === 'active' ? (
                                                 <>
                                                     <th className="px-6 py-3.5">Waktu Dibuat</th>
@@ -980,17 +911,14 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
                                             paginatedCategories.map((category) => (
                                                 <tr key={category.id} className="transition hover:bg-[#FCEBEC]/20">
                                                     <td className="px-6 py-4">
-                                                        <div className="min-w-0">
-                                                            <p className="font-montserrat font-bold text-[#262626]">
-                                                                {category.name}
-                                                            </p>
-                                                            <p className="mt-0.5 text-[11px] text-[#7F8C8D]">
-                                                                {category.documents_count ?? 0} dokumen terdaftar
-                                                            </p>
-                                                        </div>
+                                                        <p className="font-montserrat font-bold text-[#262626]">
+                                                            {category.name}
+                                                        </p>
                                                     </td>
-                                                    <td className="max-w-xs px-6 py-4 text-[#525252]">
-                                                        <p className="line-clamp-2">{category.description || '-'}</p>
+                                                    <td className="px-6 py-4">
+                                                        <span className="inline-flex items-center gap-1.5 rounded-md bg-[#F5F5F5] px-2.5 py-1 font-montserrat text-[11px] font-semibold text-[#262626]">
+                                                            {category.documents_count ?? 0} Dokumen
+                                                        </span>
                                                     </td>
                                                     {activeTab === 'active' ? (
                                                         <>
@@ -1164,7 +1092,7 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
                         </h3>
                         <p className="mt-1 text-xs text-[#7F8C8D]">
                             {selectedCategory
-                                ? 'Perbarui informasi klasifikasi kategori dokumen.'
+                                ? 'Perbarui nama klasifikasi kategori dokumen.'
                                 : `Tambahkan kategori dokumen baru untuk ${bidang}.`}
                         </p>
                     </div>
@@ -1189,27 +1117,18 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
                         </label>
                         <input
                             type="text"
-                            value={formData.name}
-                            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                            autoFocus
+                            value={categoryName}
+                            onChange={(e) => {
+                                setCategoryName(e.target.value);
+                                if (formErrors.name) setFormErrors({});
+                            }}
                             placeholder="Contoh: Surat Keterangan Validasi"
                             className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] px-3.5 py-2.5 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
                         />
                         {formErrors.name && (
                             <p className="mt-1 text-[11px] text-[#D92020]">{formErrors.name}</p>
                         )}
-                    </div>
-
-                    <div>
-                        <label className="block text-xs font-semibold text-[#262626]">
-                            Deskripsi Kategori
-                        </label>
-                        <textarea
-                            rows={3}
-                            value={formData.description}
-                            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                            placeholder="Jelaskan kegunaan kategori dokumen ini..."
-                            className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] px-3.5 py-2.5 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
-                        />
                     </div>
 
                     <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:justify-end sm:gap-2.5">
@@ -1244,13 +1163,11 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
                 {selectedCategory && (
                     <>
                         <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-4">
-                            <div className="flex items-center gap-3.5">
-                                <div className="min-w-0">
-                                    <h3 className="break-words font-montserrat text-base font-bold text-[#262626]">
-                                        {selectedCategory.name}
-                                    </h3>
-                                    <p className="text-xs text-[#7F8C8D]">{bidang}</p>
-                                </div>
+                            <div className="min-w-0">
+                                <h3 className="break-words font-montserrat text-base font-bold text-[#262626]">
+                                    {selectedCategory.name}
+                                </h3>
+                                <p className="text-xs text-[#7F8C8D]">{bidang}</p>
                             </div>
 
                             <button
@@ -1271,7 +1188,7 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
                                 <span className="font-semibold text-[#262626]">{selectedCategory.name}</span>
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-                                <span className="text-[#7F8C8D]">Jumlah Dokumen</span>
+                                <span className="text-[#7F8C8D]">Jumlah Dokumen Terdaftar</span>
                                 <span className="font-semibold text-[#262626]">{selectedCategory.documents_count ?? 0} Dokumen</span>
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -1280,24 +1197,20 @@ function DocumentCategoriesIndex({ bidang: propBidang = null }) {
                                     {isCategoryActive(selectedCategory) ? 'Aktif' : 'Nonaktif'}
                                 </span>
                             </div>
-                            <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+                            <div className={`flex flex-col gap-1 ${!isCategoryActive(selectedCategory) && selectedCategory.deactivated_at ? 'border-b border-[#E5E7EB] pb-2.5' : ''} sm:flex-row sm:items-center sm:justify-between`}>
                                 <span className="text-[#7F8C8D]">Waktu Dibuat</span>
                                 <span className="font-mono text-[#262626]">
                                     {selectedCategory.created_at ? new Date(selectedCategory.created_at).toLocaleString('id-ID') : '-'}
                                 </span>
                             </div>
                             {!isCategoryActive(selectedCategory) && selectedCategory.deactivated_at && (
-                                <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                                     <span className="text-[#7F8C8D]">Dinonaktifkan Pada</span>
                                     <span className="font-mono font-semibold text-[#D92020]">
                                         {new Date(selectedCategory.deactivated_at).toLocaleString('id-ID')}
                                     </span>
                                 </div>
                             )}
-                            <div className="flex flex-col gap-1">
-                                <span className="text-[#7F8C8D]">Deskripsi</span>
-                                <span className="leading-5 text-[#262626]">{selectedCategory.description || '-'}</span>
-                            </div>
                         </div>
 
                         <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">

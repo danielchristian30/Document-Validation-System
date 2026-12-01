@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Admin;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RevokeDocumentRequest extends FormRequest
@@ -12,18 +11,36 @@ class RevokeDocumentRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        $user = $this->user();
+
+        return $user !== null
+            && $user->role === 'admin'
+            && is_string($user->bidang)
+            && trim($user->bidang) !== '';
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
-    public function rules(): array
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'revoked_reason' => is_string($this->revoked_reason)
+                ? trim($this->revoked_reason)
+                : $this->revoked_reason,
+        ]);
+    }
+
+   public function rules(): array
     {
         return [
-            //
+            'revoked_reason' => ['required', 'string', 'min:10', 'max:500'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'revoked_reason.required' => 'Alasan pencabutan validitas wajib diisi.',
+            'revoked_reason.min' => 'Alasan pencabutan minimal 10 karakter agar jelas secara audit.',
+            'revoked_reason.max' => 'Alasan pencabutan maksimal 500 karakter.',
         ];
     }
 }
