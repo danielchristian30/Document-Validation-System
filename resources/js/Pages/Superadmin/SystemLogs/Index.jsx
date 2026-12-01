@@ -463,6 +463,9 @@ export default function SystemLogsIndex({
     const [selectedLog, setSelectedLog] = useState(null);
     const [showExportModal, setShowExportModal] = useState(false);
     const [exportPeriod, setExportPeriod] = useState('7hari');
+    const [exportSlideDirection, setExportSlideDirection] = useState('forward');
+    const [isExportPeriodEntered, setIsExportPeriodEntered] = useState(true);
+    const exportPeriodFrameRef = useRef({ frame1: 0, frame2: 0 });
     const [isExporting, setIsExporting] = useState(false);
     const [toast, setToast] = useState(null);
     const [mounted, setMounted] = useState(false);
@@ -491,12 +494,57 @@ export default function SystemLogsIndex({
         return () => {
             window.cancelAnimationFrame(frameId1);
             window.cancelAnimationFrame(frameId2);
+            window.cancelAnimationFrame(exportPeriodFrameRef.current.frame1);
+            window.cancelAnimationFrame(exportPeriodFrameRef.current.frame2);
         };
     }, []);
+
+    const switchExportPeriod = (nextPeriod) => {
+        if (nextPeriod === exportPeriod || isExporting) return;
+
+        if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            setExportPeriod(nextPeriod);
+            setIsExportPeriodEntered(true);
+            return;
+        }
+
+        const prevIndex = EXPORT_PERIOD_OPTIONS.findIndex((item) => item.value === exportPeriod);
+        const nextIndex = EXPORT_PERIOD_OPTIONS.findIndex((item) => item.value === nextPeriod);
+
+        window.cancelAnimationFrame(exportPeriodFrameRef.current.frame1);
+        window.cancelAnimationFrame(exportPeriodFrameRef.current.frame2);
+
+        setExportSlideDirection(nextIndex >= prevIndex ? 'forward' : 'backward');
+        setIsExportPeriodEntered(false);
+        setExportPeriod(nextPeriod);
+
+        exportPeriodFrameRef.current.frame1 = window.requestAnimationFrame(() => {
+            exportPeriodFrameRef.current.frame2 = window.requestAnimationFrame(() => {
+                setIsExportPeriodEntered(true);
+            });
+        });
+    };
 
     const glideTransitionClass = `transform-gpu transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
         isEntered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2.5'
     }`;
+
+    const exportPanelTransitionClass = isExportPeriodEntered
+        ? 'transform-gpu opacity-100 translate-x-0 transition-[transform,opacity] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
+        : `transform-gpu opacity-0 transition-none ${
+              exportSlideDirection === 'forward' ? 'translate-x-5' : '-translate-x-5'
+          }`;
+
+    const activeExportPeriodIndex = Math.max(
+        0,
+        EXPORT_PERIOD_OPTIONS.findIndex((item) => item.value === exportPeriod)
+    );
+    const exportPillTranslateClass =
+        activeExportPeriodIndex === 0
+            ? 'translate-x-0'
+            : activeExportPeriodIndex === 1
+              ? 'translate-x-full'
+              : 'translate-x-[200%]';
 
     useEffect(() => {
         if (!toast) return undefined;
@@ -2049,7 +2097,7 @@ export default function SystemLogsIndex({
                     }}
                 >
                     <div
-                        className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-6"
+                        className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-6"
                         onClick={(event) => event.stopPropagation()}
                     >
                         {/* Header Modal */}
@@ -2079,24 +2127,34 @@ export default function SystemLogsIndex({
                             </button>
                         </div>
 
-                        {/* Pilihan Rentang Waktu Cetak */}
+                        {/* Pilihan Rentang Waktu Cetak (Segmented Sliding Pill) */}
                         <div className="mt-4">
                             <label className="block font-montserrat text-xs font-bold text-[#262626]">
                                 Rentang Waktu Rekap
                             </label>
-                            <div className="mt-2 grid grid-cols-3 gap-2">
+                            <div
+                                role="tablist"
+                                aria-label="Rentang waktu rekap system logs"
+                                className="relative mt-2 grid w-full grid-cols-3 rounded-[10px] border border-[#E5E7EB] bg-[#F3F4F6] p-1"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    className={`pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-[7px] bg-[#8B0F14] shadow-sm transform-gpu transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${exportPillTranslateClass}`}
+                                />
                                 {EXPORT_PERIOD_OPTIONS.map((option) => {
                                     const isSelected = exportPeriod === option.value;
                                     return (
                                         <button
                                             key={option.value}
                                             type="button"
+                                            role="tab"
+                                            aria-selected={isSelected}
                                             disabled={isExporting}
-                                            onClick={() => setExportPeriod(option.value)}
-                                            className={`rounded-xl border px-3 py-2.5 text-center text-xs font-semibold transition ${
+                                            onClick={() => switchExportPeriod(option.value)}
+                                            className={`relative z-10 flex items-center justify-center rounded-[7px] px-2.5 py-2 text-center text-xs font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
                                                 isSelected
-                                                    ? 'border-[#8B0F14] bg-[#FCEBEC] text-[#8B0F14] shadow-sm'
-                                                    : 'border-[#E5E7EB] bg-white text-[#525252] hover:bg-[#F5F5F5] hover:text-[#262626]'
+                                                    ? 'text-white'
+                                                    : 'text-[#525252] hover:text-[#262626]'
                                             }`}
                                         >
                                             {option.label}
@@ -2107,22 +2165,27 @@ export default function SystemLogsIndex({
                         </div>
 
                         {/* Ringkasan Parameter Audit */}
-                        <div className="mt-4 space-y-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-xs">
-                            <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-                                <span className="text-[#7F8C8D]">Periode Rekap</span>
-                                <span className="font-semibold text-[#8B0F14]">{getPeriodLabel()}</span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-                                <span className="text-[#7F8C8D]">Filter Tabel</span>
-                                <span className="max-w-[240px] truncate font-medium text-[#262626]" title={activeFilterSummary}>
-                                    {activeFilterSummary}
-                                </span>
-                            </div>
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-[#7F8C8D]">Catatan Log Siap Cetak</span>
-                                <span className="font-mono font-semibold text-[#262626]">
-                                    {logsForExport.length} log
-                                </span>
+                        <div className="mt-4 overflow-hidden">
+                            <div
+                                role="tabpanel"
+                                className={`space-y-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-xs ${exportPanelTransitionClass}`}
+                            >
+                                <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+                                    <span className="text-[#7F8C8D]">Periode Rekap</span>
+                                    <span className="font-semibold text-[#8B0F14]">{getPeriodLabel()}</span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+                                    <span className="text-[#7F8C8D]">Filter Tabel</span>
+                                    <span className="max-w-[240px] truncate font-medium text-[#262626]" title={activeFilterSummary}>
+                                        {activeFilterSummary}
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[#7F8C8D]">Catatan Log Siap Cetak</span>
+                                    <span className="font-mono font-semibold text-[#262626]">
+                                        {logsForExport.length} log
+                                    </span>
+                                </div>
                             </div>
                         </div>
 

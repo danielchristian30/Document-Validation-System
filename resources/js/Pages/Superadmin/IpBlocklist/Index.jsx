@@ -538,7 +538,7 @@ export default function IPBlocklistIndex({
 
     return (
         <SuperadminLayout>
-            <Head title="IP Blocklist - SIVALDEN" />
+            <Head title="IP Blocklist" />
 
             {/* TOAST ALERT */}
             {mounted && toast && createPortal(

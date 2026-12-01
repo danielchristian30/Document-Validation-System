@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
 import AdminLayout from '@/Layouts/AdminLayout';
@@ -14,6 +15,33 @@ export default function Edit({ mustVerifyEmail, status }) {
     const isSuperAdmin = role === 'superadmin';
     const isAdmin = role === 'admin';
 
+    const [isEntered, setIsEntered] = useState(false);
+
+    useEffect(() => {
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            setIsEntered(true);
+            return undefined;
+        }
+
+        let frameId1 = 0;
+        let frameId2 = 0;
+
+        frameId1 = window.requestAnimationFrame(() => {
+            frameId2 = window.requestAnimationFrame(() => {
+                setIsEntered(true);
+            });
+        });
+
+        return () => {
+            window.cancelAnimationFrame(frameId1);
+            window.cancelAnimationFrame(frameId2);
+        };
+    }, []);
+
+    const glideTransitionClass = `transform-gpu transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        isEntered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2.5'
+    }`;
+
     const roleLabel = isSuperAdmin
         ? 'Superadmin'
         : isAdmin
@@ -24,44 +52,48 @@ export default function Edit({ mustVerifyEmail, status }) {
 
     return (
         <>
-            <Head title="Edit Profil - SIVALDEN" />
+            <Head title="Edit Profil" />
 
             <div className="w-full min-w-0">
-                <HeaderComponent
-                    {...(!isSuperAdmin && !isAdmin ? { eyebrow: 'Ruang Kerja Pegawai' } : {})}
-                    title="Edit Profil Pengguna"
-                    description="Perbarui informasi personal, alamat email, dan keamanan kata sandi akun Anda."
-                    action={
-                        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#FCEBEC] px-3.5 py-1.5 text-xs font-semibold text-[#8B0F14]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#8B0F14]" />
-                            Role: {roleLabel}
-                        </span>
-                    }
-                />
-
-                <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                    {/* Form Informasi Profil (Name & Email) */}
-                    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
-                        <UpdateProfileInformationForm
-                            mustVerifyEmail={mustVerifyEmail}
-                            status={status}
-                            isSuperAdmin={isSuperAdmin}
-                            className="w-full"
-                        />
-                    </div>
-
-                    {/* Form Ubah Password (Semua Role Bisa) */}
-                    <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
-                        <UpdatePasswordForm className="w-full" />
-                    </div>
+                <div className={glideTransitionClass}>
+                    <HeaderComponent
+                        {...(!isSuperAdmin && !isAdmin ? { eyebrow: 'Ruang Kerja Pegawai' } : {})}
+                        title="Edit Profil Pengguna"
+                        description="Perbarui informasi personal, alamat email, dan keamanan kata sandi akun Anda."
+                        action={
+                            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#FCEBEC] px-3.5 py-1.5 text-xs font-semibold text-[#8B0F14]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#8B0F14]" />
+                                Role: {roleLabel}
+                            </span>
+                        }
+                    />
                 </div>
 
-                {/* Form Hapus Akun (Hanya Dimunculkan untuk Admin & Pegawai) */}
-                {!isSuperAdmin && (
-                    <div className="mt-6 rounded-2xl border border-[#D92020]/20 bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
-                        <DeleteUserForm className="w-full" />
+                <div className={glideTransitionClass}>
+                    <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                        {/* Form Informasi Profil (Name & Email) */}
+                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+                            <UpdateProfileInformationForm
+                                mustVerifyEmail={mustVerifyEmail}
+                                status={status}
+                                isSuperAdmin={isSuperAdmin}
+                                className="w-full"
+                            />
+                        </div>
+
+                        {/* Form Ubah Password (Semua Role Bisa) */}
+                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+                            <UpdatePasswordForm className="w-full" />
+                        </div>
                     </div>
-                )}
+
+                    {/* Form Hapus Akun (Hanya Dimunculkan untuk Admin & Pegawai) */}
+                    {!isSuperAdmin && (
+                        <div className="mt-6 rounded-2xl border border-[#D92020]/20 bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+                            <DeleteUserForm className="w-full" />
+                        </div>
+                    )}
+                </div>
             </div>
         </>
     );
