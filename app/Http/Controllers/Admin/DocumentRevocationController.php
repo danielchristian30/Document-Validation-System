@@ -67,7 +67,7 @@ class DocumentRevocationController extends Controller
                     'is_revoked' => $isRevoked,
                     'revoked_at' => $isRevoked ? $document->revoked_at?->toIso8601String() : null,
                     'revoked_by' => $isRevoked ? ($document->revoker?->name ?? 'Admin Bidang') : null,
-                    'revoke_reason' => $isRevoked ? $document->revoke_reason : null,
+                    'revoked_reason' => $isRevoked ? $document->revoked_reason : null,
                 ];
             })
             ->values();
@@ -101,13 +101,13 @@ class DocumentRevocationController extends Controller
 
             if ($lockedDocument->status === 'revoked') {
                 throw ValidationException::withMessages([
-                    'revoke_reason' => 'Validitas dokumen ini sudah dicabut sebelumnya.',
+                    'revoked_reason' => 'Validitas dokumen ini sudah dicabut sebelumnya.',
                 ]);
             }
 
             if ($lockedDocument->status !== 'signed') {
                 throw ValidationException::withMessages([
-                    'revoke_reason' => 'Hanya dokumen dengan status tanda tangan sah (signed) yang dapat dicabut.',
+                    'revoked_reason' => 'Hanya dokumen dengan status tanda tangan sah (signed) yang dapat dicabut.',
                 ]);
             }
 
@@ -115,7 +115,7 @@ class DocumentRevocationController extends Controller
                 'status' => 'revoked',
                 'revoked_at' => now(),
                 'revoked_by' => $admin->id,
-                'revoke_reason' => $validated['revoke_reason'],
+                'revoked_reason' => $validated['revoked_reason'],
             ]);
 
             return $lockedDocument->document_number

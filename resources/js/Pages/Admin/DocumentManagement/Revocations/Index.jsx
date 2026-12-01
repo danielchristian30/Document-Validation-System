@@ -508,8 +508,8 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
         });
 
         router.patch(
-            route('admin.document-management.revocations.revocation', selectedDocument.id),
-            { revoke_reason: trimmedReason },
+            route('admin.document-management.revocations.revoke', selectedDocument.id),
+            { revoked_reason: trimmedReason },
             {
                 preserveScroll: true,
                 onSuccess: () => {
@@ -518,7 +518,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                     setRevokeReason('');
                 },
                 onError: (errors) => {
-                    const errorMessage = errors.revoke_reason || 'Gagal mencabut validitas dokumen.';
+                    const errorMessage = errors.revoked_reason || 'Gagal mencabut validitas dokumen.';
                     setRevokeError(errorMessage);
                     setToast({
                         id: Date.now(),
@@ -1090,7 +1090,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                                     </div>
                                     <div className="flex flex-col gap-1">
                                         <span className="text-[#7F8C8D]">Alasan Pencabutan</span>
-                                        <span className="leading-5 text-[#262626]">{selectedDocument.revoke_reason || '-'}</span>
+                                        <span className="leading-5 text-[#262626]">{selectedDocument.revoked_reason || '-'}</span>
                                     </div>
                                 </>
                             )}

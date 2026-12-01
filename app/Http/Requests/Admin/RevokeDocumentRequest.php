@@ -22,25 +22,25 @@ class RevokeDocumentRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
-            'revoke_reason' => is_string($this->revoke_reason)
-                ? trim($this->revoke_reason)
-                : $this->revoke_reason,
+            'revoked_reason' => is_string($this->revoked_reason)
+                ? trim($this->revoked_reason)
+                : $this->revoked_reason,
         ]);
     }
 
    public function rules(): array
     {
         return [
-            'revoke_reason' => ['required', 'string', 'min:10', 'max:500'],
+            'revoked_reason' => ['required', 'string', 'min:10', 'max:500'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'revoke_reason.required' => 'Alasan pencabutan validitas wajib diisi.',
-            'revoke_reason.min' => 'Alasan pencabutan minimal 10 karakter agar jelas secara audit.',
-            'revoke_reason.max' => 'Alasan pencabutan maksimal 500 karakter.',
+            'revoked_reason.required' => 'Alasan pencabutan validitas wajib diisi.',
+            'revoked_reason.min' => 'Alasan pencabutan minimal 10 karakter agar jelas secara audit.',
+            'revoked_reason.max' => 'Alasan pencabutan maksimal 500 karakter.',
         ];
     }
 }

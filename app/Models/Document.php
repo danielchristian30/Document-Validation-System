@@ -69,7 +69,7 @@ class Document extends Model
                 'status',
                 'revoked_at',
                 'revoked_by',
-                'revoke_reason',
+                'revoked_reason',
             ])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs();

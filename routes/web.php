@@ -80,7 +80,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 
             // Revocations
             Route::get('/revocations', [AdminDocumentRevocationController::class, 'index'])->name('revocations.index');
-            Route::patch('/revocations/{document}', [AdminDocumentRevocationController::class, 'revocation'])->name('revocations.revocation');
+            Route::patch('/revocations/{document}', [AdminDocumentRevocationController::class, 'revoke'])->name('revocations.revoke');
         });
     
     Route::get('/admin/document-activity-log', function () { return Inertia::render('Admin/DocumentActivityLog/Index'); })->name('admin.document-activity-log.index');
