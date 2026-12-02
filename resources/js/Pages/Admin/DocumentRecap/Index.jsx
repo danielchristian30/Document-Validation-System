@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Head, usePage } from '@inertiajs/react';
 import ExcelJS from 'exceljs';
@@ -114,6 +114,107 @@ const INITIAL_LOGS = [
   { id: 16, document: 'Profil Demografi Kecamatan Denpasar Selatan', category: 'Profil Wilayah', actor: 'Ni Luh Sari', action: 'Dokumen diterbitkan', date: '22 Agu 2026, 11.10', status: 'Valid' },
 ];
 
+function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max-w-lg', children }) {
+  const [shouldRender, setShouldRender] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const lastChildrenRef = useRef(children);
+
+  if (isOpen && children) {
+    lastChildrenRef.current = children;
+  }
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let frameId1 = 0;
+    let frameId2 = 0;
+    let exitTimer = 0;
+
+    if (isOpen) {
+      setShouldRender(true);
+
+      if (prefersReducedMotion) {
+        setIsVisible(true);
+      } else {
+        frameId1 = window.requestAnimationFrame(() => {
+          frameId2 = window.requestAnimationFrame(() => {
+            setIsVisible(true);
+          });
+        });
+      }
+    } else {
+      setIsVisible(false);
+      exitTimer = window.setTimeout(
+        () => {
+          setShouldRender(false);
+        },
+        prefersReducedMotion ? 0 : 220
+      );
+    }
+
+    return () => {
+      window.cancelAnimationFrame(frameId1);
+      window.cancelAnimationFrame(frameId2);
+      window.clearTimeout(exitTimer);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || disabled) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        onClose?.();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, disabled, onClose]);
+
+  if (typeof document === 'undefined' || !shouldRender) return null;
+
+  const content = isOpen && children ? children : lastChildrenRef.current;
+
+  return createPortal(
+    <div
+      inert={isVisible ? undefined : ''}
+      className={`fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity duration-[260ms] ease-out motion-reduce:transition-none sm:items-center sm:p-4 ${
+        isVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
+      }`}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !disabled) {
+          onClose?.();
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={(event) => event.stopPropagation()}
+        className={`relative my-auto max-h-[calc(100dvh-1rem)] w-full ${maxWidthClass} overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none sm:max-h-[calc(100dvh-2rem)] sm:p-6 ${
+          isVisible
+            ? 'translate-y-0 scale-100 opacity-100 duration-[300ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+            : 'translate-y-2.5 scale-[0.96] opacity-0 duration-[200ms] ease-in'
+        }`}
+      >
+        {content}
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+function LoadingIcon({ className = 'h-4 w-4 text-white' }) {
+  return (
+    <svg className={`animate-spin ${className}`} fill="none" viewBox="0 0 24 24">
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+    </svg>
+  );
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -186,7 +287,14 @@ export default function DocumentRecapIndex() {
   const [mounted, setMounted] = useState(false);
   const [toast, setToast] = useState(null);
   const [showExportModal, setShowExportModal] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState(null);
+
+  const isExporting = exportingFormat !== null;
+
+  const activePeriodIndex = Math.max(
+    0,
+    PERIOD_OPTIONS.findIndex((option) => option.value === exportPeriod)
+  );
 
   // State Log Aktivitas, Search, Paginasi, & Refresh
   const [logs] = useState(INITIAL_LOGS);
@@ -275,7 +383,7 @@ export default function DocumentRecapIndex() {
 
   // --- EXPORT EXCEL (.xlsx ASLI VIA EXCELJS - 2 WORKSHEET) ---
   const handleExportExcel = async () => {
-    setIsExporting(true);
+    setExportingFormat('excel');
 
     try {
       const periodLabel = PERIOD_LABELS[exportPeriod] || exportPeriod;
@@ -632,12 +740,14 @@ export default function DocumentRecapIndex() {
         message: 'Gagal membuat file Excel (.xlsx). Pastikan package exceljs terpasang.',
       });
     } finally {
-      setIsExporting(false);
+      setExportingFormat(null);
     }
   };
 
   // --- EXPORT PDF (Layout A4 Terstruktur Menyerupai Sistem) ---
   const handleExportPdf = () => {
+    setExportingFormat('pdf');
+
     const periodLabel = PERIOD_LABELS[exportPeriod] || exportPeriod;
     const printedAt = new Date().toLocaleString('id-ID', {
       dateStyle: 'long',
@@ -935,6 +1045,7 @@ export default function DocumentRecapIndex() {
     `;
 
     setShowExportModal(false);
+    setExportingFormat(null);
 
     const iframe = document.createElement('iframe');
     iframe.style.position = 'fixed';
@@ -1069,170 +1180,206 @@ export default function DocumentRecapIndex() {
         document.body
       )}
 
-      {/* MODAL PILIH RENTANG WAKTU & FORMAT CETAK / UNDUH REKAP ADMIN */}
-      {mounted && showExportModal && createPortal(
-        <div
-          className="fixed inset-0 z-[9999] flex items-start justify-center overflow-y-auto bg-black/40 p-2 backdrop-blur-sm transition-opacity sm:items-center sm:p-4"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !isExporting) {
-              setShowExportModal(false);
-            }
-          }}
-        >
-          <div
-            className="relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transition-all sm:max-h-[calc(100dvh-2rem)] sm:p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header Modal */}
-            <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14]">
-                  <Icon name="download" size={20} />
-                </div>
-                <div>
-                  <h3 className="font-montserrat text-base font-bold text-[#262626]">
-                    Cetak & Unduh Rekapitulasi
-                  </h3>
-                  <p className="mt-0.5 text-xs text-[#7F8C8D]">
-                    Tentukan rentang waktu dan pilih format berkas laporan bidang Anda.
-                  </p>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowExportModal(false)}
-                disabled={isExporting}
-                aria-label="Tutup modal cetak rekap"
-                className="rounded-lg p-1.5 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626] disabled:opacity-40"
-              >
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
+      {/* MODAL DOWNLOAD REKAP DOKUMEN (EXCEL .XLSX & PDF) */}
+      <AnimatedModal
+        isOpen={showExportModal}
+        disabled={isExporting}
+        maxWidthClass="max-w-lg"
+        onClose={() => setShowExportModal(false)}
+      >
+        {/* Header Modal */}
+        <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14]">
+              <Icon name="download" size={20} />
             </div>
-
-            {/* Pilihan Rentang Waktu Rekap (7 Hari, 30 Hari, Semua Data) */}
-            <div className="mt-4">
-              <label className="block font-montserrat text-xs font-bold text-[#262626]">
-                Rentang Waktu Rekap
-              </label>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {PERIOD_OPTIONS.map((option) => {
-                  const isSelected = exportPeriod === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      disabled={isExporting}
-                      onClick={() => setExportPeriod(option.value)}
-                      className={`rounded-xl border px-2.5 py-2.5 text-center text-xs font-semibold transition ${
-                        isSelected
-                          ? 'border-[#8B0F14] bg-[#FCEBEC] text-[#8B0F14] shadow-sm'
-                          : 'border-[#E5E7EB] bg-white text-[#525252] hover:bg-[#F5F5F5] hover:text-[#262626]'
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Ringkasan Parameter Laporan Bidang */}
-            <div className="mt-4 space-y-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-xs">
-              <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-                <span className="text-[#7F8C8D]">Unit / Bidang</span>
-                <span className="font-semibold text-[#262626]">{bidang}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-                <span className="text-[#7F8C8D]">Periode Rekap</span>
-                <span className="font-semibold text-[#8B0F14]">{PERIOD_LABELS[exportPeriod]}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-                <span className="text-[#7F8C8D]">Total Dokumen Periode</span>
-                <span className="font-mono font-semibold text-[#262626]">
-                  {exportRecap.total.toLocaleString('id-ID')} dokumen
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[#7F8C8D]">Log Aktivitas Terfilter</span>
-                <span className="font-mono font-semibold text-[#262626]">{exportLogsList.length} data</span>
-              </div>
-            </div>
-
-            {/* Pilihan Format Unduhan */}
-            <div className="mt-4 space-y-3">
-              {/* Opsi Excel .xlsx (Hijau) */}
-              <div className="rounded-xl border border-[#1E8E3E]/25 bg-[#EAF6EE]/40 p-3.5">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EAF6EE] text-[#1E8E3E]">
-                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M3 14h18M9 4v16M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" />
-                    </svg>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-montserrat text-xs font-bold text-[#262626]">
-                      Microsoft Excel (.xlsx)
-                    </p>
-                    <p className="mt-0.5 text-[11px] leading-4 text-[#525252]">
-                      Format native .xlsx (2 sheet) berisi ringkasan statistik, kategori, tren, dan log aktivitas dokumen.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleExportExcel}
-                  disabled={isExporting}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[#1E8E3E] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#166E2E] active:scale-[0.99] disabled:opacity-50"
-                >
-                  <Icon name="download" size={15} />
-                  {isExporting ? 'Memproses Excel (.xlsx)...' : 'Download Excel (.xlsx)'}
-                </button>
-              </div>
-
-              {/* Opsi PDF (Merah SIVALDEN) */}
-              <div className="rounded-xl border border-[#8B0F14]/20 bg-[#FCEBEC]/40 p-3.5">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FCEBEC] text-[#8B0F14]">
-                    <Icon name="document" size={18} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-montserrat text-xs font-bold text-[#262626]">
-                      Dokumen PDF (.pdf)
-                    </p>
-                    <p className="mt-0.5 text-[11px] leading-4 text-[#525252]">
-                      Laporan resmi siap cetak ukuran A4 dengan kop instansi, kartu ringkasan, dan tabel terstruktur.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleExportPdf}
-                  disabled={isExporting}
-                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-[0.99] disabled:opacity-50"
-                >
-                  <Icon name="download" size={15} />
-                  Download PDF (.pdf)
-                </button>
-              </div>
-            </div>
-
-            {/* Footer Modal */}
-            <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">
-              <button
-                type="button"
-                onClick={() => setShowExportModal(false)}
-                disabled={isExporting}
-                className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] disabled:opacity-40 sm:w-auto"
-              >
-                Batal
-              </button>
+            <div>
+              <h3 className="font-montserrat text-base font-bold text-[#262626]">
+                Download Rekapitulasi Dokumen
+              </h3>
+              <p className="mt-0.5 text-xs text-[#7F8C8D]">
+                Tentukan rentang waktu rekap dan pilih format berkas unduhan.
+              </p>
             </div>
           </div>
-        </div>,
-        document.body
-      )}
+
+          <button
+            type="button"
+            onClick={() => setShowExportModal(false)}
+            disabled={isExporting}
+            aria-label="Tutup modal download rekap"
+            className="rounded-lg p-1.5 text-[#7F8C8D] transition duration-200 hover:bg-[#F5F5F5] hover:text-[#262626] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Pilihan Rentang Waktu Rekap */}
+        <div className="mt-4">
+          <label className="block font-montserrat text-xs font-bold text-[#262626]">
+            Rentang Waktu Rekap
+          </label>
+          <div
+            role="radiogroup"
+            aria-label="Rentang Waktu Rekap"
+            className="relative mt-2 grid grid-cols-3 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-1"
+          >
+            {/* Sliding Indicator (konsisten maroon SIVALDEN) */}
+            <div
+              aria-hidden="true"
+              style={{
+                width: 'calc((100% - 0.5rem) / 3)',
+                transform: `translateX(${activePeriodIndex * 100}%)`,
+              }}
+              className={`pointer-events-none absolute bottom-1 left-1 top-1 rounded-lg bg-[#8B0F14] shadow-sm transform-gpu transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                isExporting ? 'opacity-60' : 'opacity-100'
+              }`}
+            />
+
+            {PERIOD_OPTIONS.map((option) => {
+              const isSelected = exportPeriod === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  disabled={isExporting}
+                  onClick={() => setExportPeriod(option.value)}
+                  className={`relative z-10 whitespace-nowrap rounded-lg px-2 py-2 text-center text-[11px] font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B0F14]/40 disabled:cursor-not-allowed disabled:opacity-50 sm:text-xs ${
+                    isSelected
+                      ? 'text-white'
+                      : 'text-[#525252] hover:text-[#262626]'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Ringkasan Parameter Laporan Bidang */}
+        <div className="mt-4 space-y-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-xs">
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+            <span className="text-[#7F8C8D]">Unit / Bidang</span>
+            <span className="font-semibold text-[#262626]">{bidang}</span>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+            <span className="text-[#7F8C8D]">Periode Rekap</span>
+            <span className="font-semibold text-[#8B0F14] transition-colors duration-200">
+              {PERIOD_LABELS[exportPeriod]}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
+            <span className="text-[#7F8C8D]">Total Dokumen Periode</span>
+            <span className="font-mono font-semibold text-[#262626]">
+              {exportRecap.total.toLocaleString('id-ID')} dokumen
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[#7F8C8D]">Log Aktivitas Terfilter</span>
+            <span
+              className={`font-mono font-semibold transition-colors duration-200 ${
+                exportLogsList.length === 0 ? 'text-[#D92020]' : 'text-[#262626]'
+              }`}
+            >
+              {exportLogsList.length.toLocaleString('id-ID')} data
+            </span>
+          </div>
+        </div>
+
+        {/* Pilihan Format Unduhan (Excel .xlsx & PDF) */}
+        <div className="mt-4 space-y-2.5">
+          {/* Opsi Excel .xlsx (Hijau) */}
+          <div className="group flex flex-col gap-3 rounded-xl border border-[#1E8E3E]/25 bg-[#E6F4EA]/40 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1E8E3E]/40 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E6F4EA] text-[#1E8E3E] transition-transform duration-200 group-hover:scale-105">
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M3 14h18M9 4v16M5 4h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <p className="font-montserrat text-xs font-bold text-[#262626]">
+                  Microsoft Excel (.xlsx)
+                </p>
+                <p className="mt-0.5 text-[11px] leading-4 text-[#525252]">
+                  Format native .xlsx (2 sheet) berisi ringkasan statistik, kategori, tren, dan log aktivitas dokumen.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={isExporting}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#1E8E3E] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#166E2E] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {exportingFormat === 'excel' ? (
+                <>
+                  <LoadingIcon />
+                  Memproses...
+                </>
+              ) : (
+                <>
+                  <Icon name="download" size={15} />
+                  Excel
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Opsi PDF (Merah SIVALDEN) */}
+          <div className="group flex flex-col gap-3 rounded-xl border border-[#8B0F14]/20 bg-[#FCEBEC]/40 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B0F14]/40 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FCEBEC] text-[#8B0F14] transition-transform duration-200 group-hover:scale-105">
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <p className="font-montserrat text-xs font-bold text-[#262626]">
+                  Dokumen PDF (.pdf)
+                </p>
+                <p className="mt-0.5 text-[11px] leading-4 text-[#525252]">
+                  Laporan resmi siap cetak ukuran A4 dengan kop instansi, kartu ringkasan, dan tabel terstruktur.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              disabled={isExporting}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#8B0F14] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {exportingFormat === 'pdf' ? (
+                <>
+                  <LoadingIcon />
+                  Memproses...
+                </>
+              ) : (
+                <>
+                  <Icon name="download" size={15} />
+                  PDF
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Footer Modal */}
+        <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">
+          <button
+            type="button"
+            onClick={() => setShowExportModal(false)}
+            disabled={isExporting}
+            className="w-full rounded-lg border border-[#E5E7EB] bg-white px-5 py-2.5 text-xs font-semibold text-[#525252] transition duration-200 hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
+          >
+            Batal
+          </button>
+        </div>
+      </AnimatedModal>
 
       {/* Header */}
       <PageHeader
@@ -1399,9 +1546,9 @@ export default function DocumentRecapIndex() {
         </div>
       </section>
 
-      {/* LOG AKTIVITAS DOKUMEN DENGAN SEARCH, REFRESH, CETAK REKAP & PAGINASI */}
+      {/* LOG AKTIVITAS DOKUMEN DENGAN SEARCH, REFRESH, DOWNLOAD REKAP & PAGINASI */}
       <section className="mt-6 min-w-0 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-sm">
-        {/* HEADER TABEL: SEARCH, REFRESH & CETAK REKAP */}
+        {/* HEADER TABEL: SEARCH, REFRESH & DOWNLOAD REKAP */}
         <div className="flex flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-5">
           <div>
             <h3 className="font-montserrat text-base font-bold text-[#262626]">
@@ -1446,7 +1593,7 @@ export default function DocumentRecapIndex() {
               className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 sm:w-auto"
             >
               <Icon name="download" size={15} />
-              Cetak Rekap
+              Download Rekap
             </button>
           </div>
         </div>

@@ -2,7 +2,7 @@ import InputError from '@/Components/InputError';
 import { Transition } from '@headlessui/react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 
-export default function UpdateProfileInformation({
+export default function UpdateProfileInformationForm({
     mustVerifyEmail,
     status,
     isSuperAdmin = false,
@@ -11,9 +11,9 @@ export default function UpdateProfileInformation({
     const user = usePage().props.auth.user;
 
     const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
-        username: user.username,
-        name: user.name,
-        email: user.email,
+        username: user?.username ?? '',
+        name: user?.name ?? '',
+        email: user?.email ?? '',
     });
 
     const submit = (e) => {
@@ -22,9 +22,16 @@ export default function UpdateProfileInformation({
         patch(route('profile.update'));
     };
 
+    const getInputClass = (hasError) =>
+        `mt-1.5 block w-full rounded-lg border px-3.5 py-2.5 text-base text-[#262626] placeholder-[#9CA3AF] transition focus:outline-none disabled:cursor-not-allowed disabled:border-[#E5E7EB] disabled:bg-[#F9FAFB] disabled:text-[#7F8C8D] sm:text-xs ${
+            hasError
+                ? 'border-[#D92020] bg-[#D92020]/5 focus:border-[#D92020] focus:ring-1 focus:ring-[#D92020]'
+                : 'border-[#E5E7EB] bg-white hover:border-[#D1D5DB] focus:border-[#8B0F14] focus:ring-1 focus:ring-[#8B0F14]'
+        }`;
+
     return (
         <section className={className}>
-            <header className="flex flex-col gap-3 border-b border-[#E5E7EB] pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <header className="flex flex-col gap-3 border-b border-[#E5E7EB] pb-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex items-start gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14]">
                         <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
@@ -37,51 +44,56 @@ export default function UpdateProfileInformation({
                         </h2>
                         <p className="mt-0.5 text-xs leading-5 text-[#7F8C8D]">
                             {isSuperAdmin
-                                ? 'Informasi nama dan email Superadmin dikunci oleh sistem dan tidak dapat diubah.'
+                                ? 'Informasi username, nama, dan email Superadmin dikunci oleh sistem dan tidak dapat diubah.'
                                 : 'Perbarui informasi profil dan alamat email akun Anda.'}
                         </p>
                     </div>
                 </div>
 
                 {isSuperAdmin && (
-                    <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full bg-[#F5F5F5] px-3 py-1 text-[10px] font-semibold text-[#525252]">
+                    <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-1 text-[11px] font-semibold text-[#525252]">
                         <svg className="h-3.5 w-3.5 text-[#8B0F14]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                             <path strokeLinecap="round" strokeLinejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                         </svg>
+                        <span>Terkunci Sistem</span>
                     </span>
                 )}
             </header>
 
             <form onSubmit={submit} className="mt-5 space-y-4">
                 <div>
-                    <label htmlFor="name" className="block text-xs font-semibold text-[#262626]">
+                    <label htmlFor="profile_username" className="block text-xs font-semibold text-[#262626]">
                         Username <span className="text-[#D92020]">*</span>
                     </label>
                     <input
-                        id="name"
+                        id="profile_username"
+                        name="username"
                         type="text"
-                        className="mt-1.5 block w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14] disabled:cursor-not-allowed disabled:bg-[#F5F5F5] disabled:text-[#7F8C8D]"
+                        className={getInputClass(Boolean(errors.username))}
                         value={data.username}
-                        onChange={(e) => setData('name', e.target.value)}
+                        onChange={(e) => setData('username', e.target.value)}
+                        placeholder="Masukkan username"
                         required
                         autoFocus={!isSuperAdmin}
-                        autoComplete="name"
+                        autoComplete="username"
                         disabled={isSuperAdmin}
                     />
-                    <InputError className="mt-1.5 text-[11px] text-[#D92020]" message={errors.name} />
+                    <InputError className="mt-1.5 text-[11px] text-[#D92020]" message={errors.username} />
                 </div>
+
                 <div>
-                    <label htmlFor="name" className="block text-xs font-semibold text-[#262626]">
+                    <label htmlFor="profile_name" className="block text-xs font-semibold text-[#262626]">
                         Nama Lengkap <span className="text-[#D92020]">*</span>
                     </label>
                     <input
-                        id="name"
+                        id="profile_name"
+                        name="name"
                         type="text"
-                        className="mt-1.5 block w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14] disabled:cursor-not-allowed disabled:bg-[#F5F5F5] disabled:text-[#7F8C8D]"
+                        className={getInputClass(Boolean(errors.name))}
                         value={data.name}
                         onChange={(e) => setData('name', e.target.value)}
+                        placeholder="Masukkan nama lengkap"
                         required
-                        autoFocus={!isSuperAdmin}
                         autoComplete="name"
                         disabled={isSuperAdmin}
                     />
@@ -89,17 +101,20 @@ export default function UpdateProfileInformation({
                 </div>
 
                 <div>
-                    <label htmlFor="email" className="block text-xs font-semibold text-[#262626]">
+                    <label htmlFor="profile_email" className="block text-xs font-semibold text-[#262626]">
                         Alamat Email <span className="text-[#D92020]">*</span>
                     </label>
                     <input
-                        id="email"
+                        id="profile_email"
+                        name="email"
                         type="email"
-                        className="mt-1.5 block w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14] disabled:cursor-not-allowed disabled:bg-[#F5F5F5] disabled:text-[#7F8C8D]"
+                        className={getInputClass(Boolean(errors.email))}
                         value={data.email}
                         onChange={(e) => setData('email', e.target.value)}
+                        placeholder="nama@denpasarkota.com"
                         required
-                        autoComplete="username"
+                        autoComplete="email"
+                        disabled={isSuperAdmin}
                     />
                     <InputError className="mt-1.5 text-[11px] text-[#D92020]" message={errors.email} />
                 </div>
@@ -128,11 +143,11 @@ export default function UpdateProfileInformation({
 
                 {/* Tombol Simpan Hanya Ditampilkan Jika Bukan Superadmin */}
                 {!isSuperAdmin && (
-                    <div className="flex flex-wrap items-center gap-3 border-t border-[#E5E7EB] pt-4">
+                    <div className="flex flex-col gap-3 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:flex-wrap sm:items-center">
                         <button
                             type="submit"
                             disabled={processing}
-                            className="inline-flex items-center justify-center rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex w-full items-center justify-center rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                         >
                             {processing ? 'Menyimpan...' : 'Simpan Perubahan'}
                         </button>
@@ -144,7 +159,7 @@ export default function UpdateProfileInformation({
                             leave="transition ease-in-out duration-200"
                             leaveTo="opacity-0"
                         >
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F4EA] px-3 py-1 text-xs font-semibold text-[#1E8E3E]">
+                            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#E6F4EA] px-3 py-1 text-xs font-semibold text-[#1E8E3E]">
                                 <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                                 </svg>

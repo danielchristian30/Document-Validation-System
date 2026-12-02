@@ -4,6 +4,28 @@ import { useForm } from '@inertiajs/react';
 
 const EMAIL_DOMAIN = '@denpasarkota.com';
 
+function PasswordVisibilityToggle({ visible, onToggle, label }) {
+    return (
+        <button
+            type="button"
+            onClick={onToggle}
+            aria-label={label}
+            className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[#7F8C8D] transition hover:bg-[#F3F4F6] hover:text-[#262626] active:scale-90"
+        >
+            {visible ? (
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858-5.908a10.003 10.003 0 012.122-.136c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m-1.748 1.748L3 3l18 18" />
+                </svg>
+            ) : (
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+            )}
+        </button>
+    );
+}
+
 export default function CreateEditModal({
     show,
     onClose,
@@ -13,6 +35,8 @@ export default function CreateEditModal({
 }) {
     const [shouldRender, setShouldRender] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const activeEmployeeRef = useRef(employee);
 
     if (show) {
@@ -29,6 +53,7 @@ export default function CreateEditModal({
         put,
         processing,
         errors,
+        reset,
         clearErrors,
         setError,
         transform,
@@ -82,6 +107,9 @@ export default function CreateEditModal({
         if (!show) return;
 
         clearErrors();
+        setShowPassword(false);
+        setShowConfirmPassword(false);
+
         setData({
             name: employee?.name || '',
             username:
@@ -176,9 +204,12 @@ export default function CreateEditModal({
         const requestOptions = {
             preserveScroll: true,
             onSuccess: () => {
+                reset();
                 clearErrors();
                 if (onSuccess) {
                     onSuccess(!isEdit);
+                } else {
+                    onClose();
                 }
             },
         };
@@ -190,13 +221,16 @@ export default function CreateEditModal({
         }
     };
 
-    const inputClass =
-        'w-full rounded-[8px] border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs text-[#262626] placeholder-[#7F8C8D] transition focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14]';
+    const getInputClass = (hasError, extra = '') =>
+        `w-full rounded-lg border px-3.5 py-2.5 text-base text-[#262626] placeholder-[#9CA3AF] transition focus:outline-none sm:text-xs ${
+            hasError
+                ? 'border-[#D92020] bg-[#D92020]/5 focus:border-[#D92020] focus:ring-1 focus:ring-[#D92020]'
+                : 'border-[#E5E7EB] bg-white hover:border-[#D1D5DB] focus:border-[#8B0F14] focus:ring-1 focus:ring-[#8B0F14]'
+        } ${extra}`;
 
     const errorClass = 'mt-1 text-[11px] text-[#D92020]';
 
-    const labelClass =
-        'mb-1.5 block text-xs font-semibold text-[#262626]';
+    const labelClass = 'mb-1.5 block text-xs font-semibold text-[#262626]';
 
     const modalContent = (
         <div
@@ -211,7 +245,7 @@ export default function CreateEditModal({
             <div
                 role="dialog"
                 aria-modal="true"
-                className={`relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-2xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none sm:max-h-[calc(100dvh-2rem)] sm:p-7 ${
+                className={`relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none sm:max-h-[calc(100dvh-2rem)] sm:p-6 ${
                     isVisible
                         ? 'translate-y-0 scale-100 opacity-100 duration-[300ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
                         : 'translate-y-2.5 scale-[0.96] opacity-0 duration-[200ms] ease-in'
@@ -219,26 +253,33 @@ export default function CreateEditModal({
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* HEADER */}
-                <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-4">
-                    <div>
-                        <h3 className="font-montserrat text-lg font-bold text-[#262626]">
-                            {isEdit
-                                ? 'Edit Profil Pegawai'
-                                : 'Tambah Pegawai Baru'}
-                        </h3>
+                <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
+                    <div className="flex items-start gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14]">
+                            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                            </svg>
+                        </span>
+                        <div className="min-w-0">
+                            <h3 className="font-montserrat text-base font-bold text-[#262626] sm:text-lg">
+                                {isEdit
+                                    ? 'Edit Profil Pegawai'
+                                    : 'Tambah Pegawai Baru'}
+                            </h3>
 
-                        <p className="mt-0.5 text-xs text-[#7F8C8D]">
-                            {isEdit
-                                ? 'Perbarui informasi akun pegawai.'
-                                : `Isi formulir di bawah ini untuk menambahkan akun operasional pegawai${bidang ? ` pada ${bidang}` : ''}.`}
-                        </p>
+                            <p className="mt-0.5 text-xs leading-5 text-[#7F8C8D]">
+                                {isEdit
+                                    ? 'Perbarui informasi akun pegawai.'
+                                    : `Isi formulir di bawah ini untuk menambahkan akun operasional pegawai${bidang ? ` pada ${bidang}` : ''}.`}
+                            </p>
+                        </div>
                     </div>
 
                     <button
                         type="button"
                         onClick={closeModal}
                         disabled={processing}
-                        className="rounded-lg p-1.5 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626] disabled:opacity-50"
+                        className="shrink-0 rounded-lg p-1.5 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626] disabled:opacity-50"
                         aria-label="Tutup modal"
                     >
                         <svg
@@ -261,11 +302,12 @@ export default function CreateEditModal({
                 <form onSubmit={handleSubmit} className="mt-5 space-y-4">
                     {/* NAMA */}
                     <div>
-                        <label className={labelClass}>
+                        <label htmlFor="admin_employee_name" className={labelClass}>
                             Nama Lengkap <span className="text-[#D92020]">*</span>
                         </label>
 
                         <input
+                            id="admin_employee_name"
                             type="text"
                             name="name"
                             value={data.name}
@@ -273,7 +315,7 @@ export default function CreateEditModal({
                             placeholder="Masukkan nama lengkap"
                             autoComplete="name"
                             required
-                            className={inputClass}
+                            className={getInputClass(Boolean(errors.name))}
                         />
 
                         {errors.name && (
@@ -283,11 +325,12 @@ export default function CreateEditModal({
 
                     {/* USERNAME */}
                     <div>
-                        <label className={labelClass}>
+                        <label htmlFor="admin_employee_username" className={labelClass}>
                             Username <span className="text-[#D92020]">*</span>
                         </label>
 
                         <input
+                            id="admin_employee_username"
                             type="text"
                             name="username"
                             value={data.username}
@@ -295,7 +338,7 @@ export default function CreateEditModal({
                             placeholder="Masukkan username"
                             autoComplete="username"
                             required
-                            className={inputClass}
+                            className={getInputClass(Boolean(errors.username))}
                         />
 
                         {errors.username && (
@@ -305,12 +348,13 @@ export default function CreateEditModal({
 
                     {/* EMAIL */}
                     <div>
-                        <label className={labelClass}>
+                        <label htmlFor="admin_employee_email" className={labelClass}>
                             Alamat Email <span className="text-[#D92020]">*</span>
                         </label>
 
                         <div className="flex w-full">
                             <input
+                                id="admin_employee_email"
                                 type="text"
                                 name="email"
                                 value={data.email
@@ -319,7 +363,7 @@ export default function CreateEditModal({
                                 onChange={(e) => {
                                     const emailPrefix = e.target.value
                                         .split('@')[0]
-                                        .trim();
+                                        .replace(/\s+/g, '');
 
                                     setData(
                                         'email',
@@ -328,14 +372,18 @@ export default function CreateEditModal({
                                             : ''
                                     );
                                 }}
-                                placeholder="Masukkan nama email"
+                                placeholder="nama.pegawai"
                                 autoComplete="off"
                                 required
                                 aria-label="Nama email"
-                                className="w-full min-w-0 rounded-l-[8px] rounded-r-none border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs text-[#262626] placeholder-[#7F8C8D] transition focus:z-10 focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
+                                className={`w-full min-w-0 rounded-l-lg rounded-r-none border px-3.5 py-2.5 text-base text-[#262626] placeholder-[#9CA3AF] transition focus:z-10 focus:outline-none sm:text-xs ${
+                                    errors.email
+                                        ? 'border-[#D92020] bg-[#D92020]/5 focus:border-[#D92020] focus:ring-1 focus:ring-[#D92020]'
+                                        : 'border-[#E5E7EB] bg-white hover:border-[#D1D5DB] focus:border-[#8B0F14] focus:ring-1 focus:ring-[#8B0F14]'
+                                }`}
                             />
 
-                            <span className="inline-flex shrink-0 items-center rounded-r-[8px] border border-l-0 border-[#E5E7EB] bg-[#F9FAFB] px-3 text-xs text-[#626262]">
+                            <span className="inline-flex shrink-0 items-center rounded-r-lg border border-l-0 border-[#E5E7EB] bg-[#F9FAFB] px-3 text-xs font-medium text-[#525252]">
                                 {EMAIL_DOMAIN}
                             </span>
                         </div>
@@ -347,7 +395,7 @@ export default function CreateEditModal({
 
                     {/* PASSWORD */}
                     <div>
-                        <label className={labelClass}>
+                        <label htmlFor="admin_employee_password" className={labelClass}>
                             Password{' '}
                             {isEdit ? (
                                 <span className="text-[11px] font-normal text-[#7F8C8D]">
@@ -358,17 +406,25 @@ export default function CreateEditModal({
                             )}
                         </label>
 
-                        <input
-                            type="password"
-                            name="password"
-                            value={data.password}
-                            onChange={(e) => setData('password', e.target.value)}
-                            placeholder="Minimal 8 karakter"
-                            autoComplete="new-password"
-                            required={!isEdit}
-                            minLength={8}
-                            className={inputClass}
-                        />
+                        <div className="relative">
+                            <input
+                                id="admin_employee_password"
+                                type={showPassword ? 'text' : 'password'}
+                                name="password"
+                                value={data.password}
+                                onChange={(e) => setData('password', e.target.value)}
+                                placeholder="Minimal 8 karakter"
+                                autoComplete="new-password"
+                                required={!isEdit}
+                                minLength={8}
+                                className={getInputClass(Boolean(errors.password), 'pr-10')}
+                            />
+                            <PasswordVisibilityToggle
+                                visible={showPassword}
+                                onToggle={() => setShowPassword((prev) => !prev)}
+                                label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                            />
+                        </div>
 
                         {errors.password && (
                             <p className={errorClass}>{errors.password}</p>
@@ -377,25 +433,33 @@ export default function CreateEditModal({
 
                     {/* KONFIRMASI PASSWORD */}
                     <div>
-                        <label className={labelClass}>
+                        <label htmlFor="admin_employee_password_confirmation" className={labelClass}>
                             Konfirmasi Password{' '}
                             {!isEdit && (
                                 <span className="text-[#D92020]">*</span>
                             )}
                         </label>
 
-                        <input
-                            type="password"
-                            name="password_confirmation"
-                            value={data.password_confirmation}
-                            onChange={(e) =>
-                                setData('password_confirmation', e.target.value)
-                            }
-                            placeholder="Ulangi password"
-                            autoComplete="new-password"
-                            required={!isEdit || data.password.length > 0}
-                            className={inputClass}
-                        />
+                        <div className="relative">
+                            <input
+                                id="admin_employee_password_confirmation"
+                                type={showConfirmPassword ? 'text' : 'password'}
+                                name="password_confirmation"
+                                value={data.password_confirmation}
+                                onChange={(e) =>
+                                    setData('password_confirmation', e.target.value)
+                                }
+                                placeholder="Ulangi password"
+                                autoComplete="new-password"
+                                required={!isEdit || data.password.length > 0}
+                                className={getInputClass(Boolean(errors.password_confirmation), 'pr-10')}
+                            />
+                            <PasswordVisibilityToggle
+                                visible={showConfirmPassword}
+                                onToggle={() => setShowConfirmPassword((prev) => !prev)}
+                                label={showConfirmPassword ? 'Sembunyikan konfirmasi password' : 'Tampilkan konfirmasi password'}
+                            />
+                        </div>
 
                         {errors.password_confirmation && (
                             <p className={errorClass}>
@@ -405,12 +469,12 @@ export default function CreateEditModal({
                     </div>
 
                     {/* FOOTER */}
-                    <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-3">
+                    <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-2.5">
                         <button
                             type="button"
                             onClick={closeModal}
                             disabled={processing}
-                            className="w-full rounded-[8px] border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#262626] transition hover:bg-[#F5F5F5] disabled:opacity-50 sm:w-auto sm:py-2"
+                            className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2.5 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] disabled:opacity-50 sm:w-auto"
                         >
                             Batal
                         </button>
@@ -418,13 +482,13 @@ export default function CreateEditModal({
                         <button
                             type="submit"
                             disabled={processing}
-                            className="w-full rounded-[8px] bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:py-2"
+                            className="w-full rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                         >
                             {processing
                                 ? 'Menyimpan...'
                                 : isEdit
-                                    ? 'Simpan Perubahan'
-                                    : 'Tambah Pegawai'}
+                                  ? 'Simpan Perubahan'
+                                  : 'Tambah Pegawai'}
                         </button>
                     </div>
                 </form>

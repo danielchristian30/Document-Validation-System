@@ -8,7 +8,7 @@ const NAV_DIRECTION_KEY = 'sivalden_doc_mgmt_nav_dir';
 
 const isDocumentValid = (doc) => !doc?.is_revoked;
 
-function AnimatedModal({ isOpen, onClose, disabled = false, children }) {
+function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max-w-md', children }) {
     const [shouldRender, setShouldRender] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
     const lastChildrenRef = useRef(children);
@@ -87,7 +87,7 @@ function AnimatedModal({ isOpen, onClose, disabled = false, children }) {
                 role="dialog"
                 aria-modal="true"
                 onClick={(event) => event.stopPropagation()}
-                className={`relative my-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none sm:max-h-[calc(100dvh-2rem)] sm:p-6 ${
+                className={`relative my-auto max-h-[calc(100dvh-1rem)] w-full ${maxWidthClass} overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none sm:max-h-[calc(100dvh-2rem)] sm:p-6 ${
                     isVisible
                         ? 'translate-y-0 scale-100 opacity-100 duration-[300ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
                         : 'translate-y-2.5 scale-[0.96] opacity-0 duration-[200ms] ease-in'
@@ -621,7 +621,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                 <div className={glideTransitionClass}>
                     <PageHeader
                         title="Pencabutan Validitas Dokumen"
-                        description={`Pantau status tanda tangan digital dokumen resmi pada ${bidang} dan lakukan pencabutan validitas (revoke) apabila ditemukan kesalahan substansi.`}
+                        description={`Pantau status tanda tangan digital dokumen  pada ${bidang} dan pencabutan validitas apabila ditemukan kesalahan.`}
                     />
                 </div>
 
@@ -644,7 +644,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                         preserveScroll
                         className="inline-flex items-center gap-2 rounded-lg bg-[#8B0F14] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200"
                     >
-                        Pencabutan Validitas
+                        Pencabutan Dokumen
                     </Link>
                 </div>
 
@@ -1015,10 +1015,12 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
             {/* MODAL DETAIL DOKUMEN */}
             <AnimatedModal
                 isOpen={showDetailModal && Boolean(selectedDocument)}
+                maxWidthClass="max-w-xl"
                 onClose={() => setShowDetailModal(false)}
             >
                 {selectedDocument && (
                     <>
+                        {/* HEADER MODAL */}
                         <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-4">
                             <div className="flex items-center gap-3.5">
                                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14] shadow-sm">
@@ -1046,6 +1048,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                             </button>
                         </div>
 
+                        {/* BLOK 1: INFORMASI UMUM DOKUMEN */}
                         <div className="mt-5 space-y-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-xs">
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Nomor Dokumen</span>
@@ -1069,33 +1072,83 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                                     {selectedDocument.signed_at ? new Date(selectedDocument.signed_at).toLocaleString('id-ID') : '-'}
                                 </span>
                             </div>
-                            <div className={`flex flex-col gap-1 ${selectedDocument.is_revoked ? 'border-b border-[#E5E7EB] pb-2.5' : ''} sm:flex-row sm:items-center sm:justify-between`}>
+                            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Status Validitas</span>
-                                <span className={`font-bold ${!selectedDocument.is_revoked ? 'text-[#1E8E3E]' : 'text-[#D92020]'}`}>
-                                    {!selectedDocument.is_revoked ? 'Valid' : 'Dicabut (Revoked)'}
-                                </span>
+                                <DocumentValidityStatus isRevoked={selectedDocument.is_revoked} />
                             </div>
-
-                            {selectedDocument.is_revoked && (
-                                <>
-                                    <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-                                        <span className="text-[#7F8C8D]">Waktu Dicabut</span>
-                                        <span className="font-mono font-semibold text-[#D92020]">
-                                            {selectedDocument.revoked_at ? new Date(selectedDocument.revoked_at).toLocaleString('id-ID') : '-'}
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
-                                        <span className="text-[#7F8C8D]">Dicabut Oleh</span>
-                                        <span className="font-semibold text-[#262626]">{selectedDocument.revoked_by || '-'}</span>
-                                    </div>
-                                    <div className="flex flex-col gap-1">
-                                        <span className="text-[#7F8C8D]">Alasan Pencabutan</span>
-                                        <span className="leading-5 text-[#262626]">{selectedDocument.revoked_reason || '-'}</span>
-                                    </div>
-                                </>
-                            )}
                         </div>
 
+                        {/* BLOK 2: NILAI HASH & SIGNATURE */}
+                        <div className="mt-4 space-y-3.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-xs">
+                            <p className="font-montserrat text-[11px] font-bold uppercase tracking-wider text-[#7F8C8D]">
+                                Verifikasi Kriptografi Dokumen
+                            </p>
+
+                            <div>
+                                <label className="block text-[11px] font-semibold text-[#525252]">
+                                    Nilai Hash
+                                </label>
+                                <div className="mt-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 font-mono text-[11px] leading-relaxed text-[#262626] break-all select-all">
+                                    {selectedDocument.hash || '-'}
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-[11px] font-semibold text-[#525252]">
+                                    Nilai Signature
+                                </label>
+                                <div className="mt-1.5 max-h-28 overflow-y-auto rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 font-mono text-[11px] leading-relaxed text-[#262626] break-all select-all">
+                                    {selectedDocument.signature || '-'}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* BLOK 3: FORM INFORMASI PENCABUTAN (MUNCUL JIKA DOKUMEN SUDAH DICABUT) */}
+                        {selectedDocument.is_revoked && (
+                            <div className="mt-4 space-y-3.5 rounded-xl border border-[#D92020]/25 bg-[#FDECEC]/40 p-4 text-xs">
+                                <div className="flex items-center gap-2 border-b border-[#D92020]/15 pb-2.5">
+                                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#D92020]/10 text-[#D92020]">
+                                        <StatIcon type="revoked" />
+                                    </span>
+                                    <p className="font-montserrat text-[11px] font-bold uppercase tracking-wider text-[#D92020]">
+                                        Informasi Pencabutan Validitas
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-[#525252]">
+                                            Waktu Dicabut (revoked_at)
+                                        </label>
+                                        <div className="mt-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 font-mono text-[11px] font-semibold text-[#D92020]">
+                                            {selectedDocument.revoked_at
+                                                ? new Date(selectedDocument.revoked_at).toLocaleString('id-ID')
+                                                : '-'}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-[#525252]">
+                                            Dicabut Oleh (revoked_by)
+                                        </label>
+                                        <div className="mt-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#262626]">
+                                            {selectedDocument.revoked_by || '-'}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label className="block text-[11px] font-semibold text-[#525252]">
+                                        Alasan Pencabutan (revoked_reason)
+                                    </label>
+                                    <div className="mt-1.5 min-h-[68px] rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs leading-5 text-[#262626] break-words">
+                                        {selectedDocument.revoked_reason || '-'}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* FOOTER MODAL */}
                         <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">
                             <button
                                 type="button"

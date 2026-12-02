@@ -18,6 +18,8 @@ export default function Edit({ mustVerifyEmail, status }) {
     const [isEntered, setIsEntered] = useState(false);
 
     useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
             setIsEntered(true);
             return undefined;
@@ -45,8 +47,8 @@ export default function Edit({ mustVerifyEmail, status }) {
     const roleLabel = isSuperAdmin
         ? 'Superadmin'
         : isAdmin
-        ? 'Admin'
-        : 'Pegawai';
+          ? 'Admin'
+          : 'Pegawai';
 
     const HeaderComponent = isAdmin ? AdminPageHeader : SuperadminPageHeader;
 
@@ -61,7 +63,7 @@ export default function Edit({ mustVerifyEmail, status }) {
                         title="Edit Profil Pengguna"
                         description="Perbarui informasi personal, alamat email, dan keamanan kata sandi akun Anda."
                         action={
-                            <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#FCEBEC] px-3.5 py-1.5 text-xs font-semibold text-[#8B0F14]">
+                            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#8B0F14]/15 bg-[#FCEBEC] px-3.5 py-1.5 text-xs font-semibold text-[#8B0F14]">
                                 <span className="h-1.5 w-1.5 rounded-full bg-[#8B0F14]" />
                                 Role: {roleLabel}
                             </span>
@@ -70,9 +72,9 @@ export default function Edit({ mustVerifyEmail, status }) {
                 </div>
 
                 <div className={glideTransitionClass}>
-                    <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                        {/* Form Informasi Profil (Name & Email) */}
-                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+                    <div className="mt-6 grid grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-2">
+                        {/* Form Informasi Profil */}
+                        <div className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
                             <UpdateProfileInformationForm
                                 mustVerifyEmail={mustVerifyEmail}
                                 status={status}
@@ -81,15 +83,15 @@ export default function Edit({ mustVerifyEmail, status }) {
                             />
                         </div>
 
-                        {/* Form Ubah Password (Semua Role Bisa) */}
-                        <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+                        {/* Form Ubah Password */}
+                        <div className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
                             <UpdatePasswordForm className="w-full" />
                         </div>
                     </div>
 
-                    {/* Form Hapus Akun (Hanya Dimunculkan untuk Admin & Pegawai) */}
+                    {/* Form Hapus Akun (Hanya untuk Admin & Pegawai) */}
                     {!isSuperAdmin && (
-                        <div className="mt-6 rounded-2xl border border-[#D92020]/20 bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+                        <div className="mt-5 min-w-0 rounded-2xl border border-[#D92020]/25 bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:mt-6 sm:p-6">
                             <DeleteUserForm className="w-full" />
                         </div>
                     )}
