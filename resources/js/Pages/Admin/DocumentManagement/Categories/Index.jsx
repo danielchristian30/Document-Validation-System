@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { PageHeader } from '@/Components/AdminUI';
+import StatCard from '@/Components/StatCard';
 
 const NAV_DIRECTION_KEY = 'sivalden_doc_mgmt_nav_dir';
 
@@ -250,27 +251,6 @@ function StatIcon({ type }) {
         <svg {...common}>
             <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
         </svg>
-    );
-}
-
-function StatCard({ label, value, detail, icon, tone = 'maroon' }) {
-    const iconTone = {
-        maroon: 'bg-[#FCEBEC] text-[#8B0F14]',
-        green: 'bg-[#EAF6EE] text-[#1E8E3E]',
-        red: 'bg-[#FDECEC] text-[#D92020]',
-    };
-
-    return (
-        <div className="group relative overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">{label}</p>
-                <span className={`rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 ${iconTone[tone]}`}>
-                    <StatIcon type={icon} />
-                </span>
-            </div>
-            <p className="mt-2 font-montserrat text-2xl font-extrabold text-[#262626] sm:mt-3 sm:text-3xl">{value}</p>
-            <p className="mt-1 text-xs text-[#7F8C8D]">{detail}</p>
-        </div>
     );
 }
 
@@ -716,24 +696,27 @@ function DocumentCategoriesIndex({ categories = [], bidang: propBidang = null })
                     {/* STATISTIC CARDS */}
                     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                         <StatCard
+                            index={0}
                             label="Total Kategori"
                             value={categories.length}
                             detail={`Terdaftar pada ${bidang}`}
-                            icon="folder"
+                            icon={<StatIcon type="folder" />}
                         />
                         <StatCard
+                            index={1}
                             label="Kategori Aktif"
                             value={activeCategories.length}
                             detail="Dapat digunakan saat pengajuan"
-                            icon="check"
+                            icon={<StatIcon type="check" />}
                             tone="green"
                         />
                         <div className="col-span-2 lg:col-span-1">
                             <StatCard
+                                index={2}
                                 label="Kategori Nonaktif"
                                 value={inactiveCategories.length}
                                 detail="Diarsipkan / tidak dapat dipilih"
-                                icon="archive"
+                                icon={<StatIcon type="archive" />}
                                 tone="red"
                             />
                         </div>

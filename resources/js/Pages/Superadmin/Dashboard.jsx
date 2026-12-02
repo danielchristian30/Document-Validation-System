@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Head } from '@inertiajs/react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Head, router } from '@inertiajs/react';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
 import { PageHeader } from '@/Components/SuperadminUI';
+import StatCard, { StatCardGrid } from '@/Components/StatCard';
 
 function formatDateTime(value) {
     if (!value) return '-';
@@ -67,64 +68,22 @@ function PanelHeader({ title, subtitle, action }) {
     );
 }
 
-function StatCard({ label, value, detail, icon, tone = 'maroon', children }) {
-    const tones = {
-        maroon: {
-            value: 'text-[#262626]',
-            iconBg: 'bg-[#FCEBEC]',
-            iconText: 'text-[#8B0F14]',
-        },
-        amber: {
-            value: 'text-[#A66A00]',
-            iconBg: 'bg-[#FFF4D6]',
-            iconText: 'text-[#A66A00]',
-        },
-        green: {
-            value: 'text-[#1E8E3E]',
-            iconBg: 'bg-[#E6F4EA]',
-            iconText: 'text-[#1E8E3E]',
-        },
-        red: {
-            value: 'text-[#D92020]',
-            iconBg: 'bg-[#FCEBEC]',
-            iconText: 'text-[#D92020]',
-        },
-    };
-
-    const toneStyle = tones[tone] || tones.maroon;
-
-    return (
-        <div className="group relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-6">
-            <div>
-                <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                        <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">{label}</p>
-                        <h3 className={`mt-2 font-montserrat text-2xl font-extrabold sm:text-3xl ${toneStyle.value}`}>
-                            {value}
-                        </h3>
-                    </div>
-                    <div className={`shrink-0 rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 sm:p-3 ${toneStyle.iconBg} ${toneStyle.iconText}`}>
-                        <Icon name={icon} className="h-5 w-5 sm:h-6 sm:w-6" />
-                    </div>
-                </div>
-                {children}
-            </div>
-
-            <div className="mt-3 border-t border-[#E5E7EB] pt-3 text-[11px] text-[#7F8C8D] sm:mt-4 sm:text-xs">
-                {detail}
-            </div>
-        </div>
-    );
-}
-
 export default function SuperadminDashboard({ user, stats, recentActivities = [] }) {
     const [isEntered, setIsEntered] = useState(false);
+    const [hasCompletedEntrance, setHasCompletedEntrance] = useState(false);
 
+    const isReloadingRef = useRef(false);
+    const seenIdsRef = useRef(null);
+    const highlightTimersRef = useRef(new Map());
+    const [highlightedIds, setHighlightedIds] = useState(() => new Set());
+
+    // 1. Transisi masuk halaman + tandai selesai setelah stagger awal beres
     useEffect(() => {
         if (typeof window === 'undefined') return undefined;
 
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
             setIsEntered(true);
+            setHasCompletedEntrance(true);
             return undefined;
         }
 
@@ -137,9 +96,88 @@ export default function SuperadminDashboard({ user, stats, recentActivities = []
             });
         });
 
+        const entranceDoneTimer = window.setTimeout(() => {
+            setHasCompletedEntrance(true);
+        }, 650);
+
         return () => {
             window.cancelAnimationFrame(frameId1);
             window.cancelAnimationFrame(frameId2);
+            window.clearTimeout(entranceDoneTimer);
+        };
+    }, []);
+
+    // 2. Partial reload otomatis setiap 15 detik (berhenti saat tab tidak aktif)
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+
+        const intervalId = window.setInterval(() => {
+            if (document.hidden || isReloadingRef.current) return;
+
+            router.reload({
+                only: ['stats', 'recentActivities'],
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => {
+                    isReloadingRef.current = true;
+                },
+                onFinish: () => {
+                    isReloadingRef.current = false;
+                },
+            });
+        }, 15000);
+
+        return () => window.clearInterval(intervalId);
+    }, []);
+
+    // 3. Deteksi log baru masuk untuk memicu flash highlight sementara
+    useEffect(() => {
+        if (seenIdsRef.current === null) {
+            seenIdsRef.current = new Set(recentActivities.map((item) => item.id));
+            return;
+        }
+
+        const newIds = [];
+        recentActivities.forEach((item) => {
+            if (!seenIdsRef.current.has(item.id)) {
+                seenIdsRef.current.add(item.id);
+                newIds.push(item.id);
+            }
+        });
+
+        if (newIds.length === 0) return;
+
+        setHighlightedIds((prev) => {
+            const next = new Set(prev);
+            newIds.forEach((id) => next.add(id));
+            return next;
+        });
+
+        newIds.forEach((id) => {
+            if (highlightTimersRef.current.has(id)) {
+                window.clearTimeout(highlightTimersRef.current.get(id));
+            }
+
+            const timerId = window.setTimeout(() => {
+                setHighlightedIds((prev) => {
+                    if (!prev.has(id)) return prev;
+                    const next = new Set(prev);
+                    next.delete(id);
+                    return next;
+                });
+                highlightTimersRef.current.delete(id);
+            }, 1600);
+
+            highlightTimersRef.current.set(id, timerId);
+        });
+    }, [recentActivities]);
+
+    // Bersihkan timer highlight saat komponen unmount
+    useEffect(() => {
+        const timers = highlightTimersRef.current;
+        return () => {
+            timers.forEach((timerId) => window.clearTimeout(timerId));
+            timers.clear();
         };
     }, []);
 
@@ -163,11 +201,11 @@ export default function SuperadminDashboard({ user, stats, recentActivities = []
 
                 <div className={glideTransitionClass}>
                     {/* 3 Card Statistik */}
-                    <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                    <StatCardGrid variant="dashboard" className="mt-6 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                         <StatCard
                             label="Total Pengguna Sistem"
-                            value={totalUsers.toLocaleString('id-ID')}
-                            icon="users"
+                            value={totalUsers}
+                            icon={<Icon name="users" className="h-5 w-5 sm:h-6 sm:w-6" />}
                             tone="maroon"
                             detail={
                                 <div className="flex flex-wrap items-center justify-between gap-1">
@@ -188,22 +226,21 @@ export default function SuperadminDashboard({ user, stats, recentActivities = []
 
                         <StatCard
                             label="IP Address Diblokir"
-                            value={(stats?.blockedIPs ?? 0).toLocaleString('id-ID')}
+                            value={stats?.blockedIPs ?? 0}
                             detail="Mitigasi aktif serangan brute-force"
-                            icon="ban"
+                            icon={<Icon name="ban" className="h-5 w-5 sm:h-6 sm:w-6" />}
                             tone="red"
                         />
 
-                        <div className="col-span-2 lg:col-span-1">
-                            <StatCard
-                                label="Audit Logs Hari Ini"
-                                value={(stats?.auditLogs ?? 0).toLocaleString('id-ID')}
-                                detail="Terekam polimorfik secara real-time"
-                                icon="clipboard"
-                                tone="green"
-                            />
-                        </div>
-                    </section>
+                        <StatCard
+                            className="col-span-2 lg:col-span-1"
+                            label="Audit Logs Hari Ini"
+                            value={stats?.auditLogs ?? 0}
+                            detail="Terekam polimorfik secara real-time"
+                            icon={<Icon name="clipboard" className="h-5 w-5 sm:h-6 sm:w-6" />}
+                            tone="green"
+                        />
+                    </StatCardGrid>
 
                     {/* Aktivitas Keamanan Terbaru */}
                     <section className="mt-8 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
@@ -211,8 +248,11 @@ export default function SuperadminDashboard({ user, stats, recentActivities = []
                             title="Aktivitas Sistem Terbaru"
                             subtitle="Log peristiwa keamanan dan aktivitas sistem secara langsung."
                             action={
-                                <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#F5F5F5] px-3 py-1 text-[10px] font-semibold text-[#7F8C8D]">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-[#1E8E3E]" />
+                                <span className="inline-flex w-fit items-center gap-2 rounded-full bg-[#F5F5F5] px-3 py-1 text-[10px] font-semibold text-[#7F8C8D]">
+                                    <span className="relative flex h-2 w-2">
+                                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1E8E3E] opacity-75 motion-reduce:hidden" />
+                                        <span className="relative inline-flex h-2 w-2 rounded-full bg-[#1E8E3E]" />
+                                    </span>
                                     Pembaruan otomatis
                                 </span>
                             }
@@ -220,41 +260,57 @@ export default function SuperadminDashboard({ user, stats, recentActivities = []
 
                         <div className="mt-4 space-y-2.5">
                             {recentActivities.length > 0 ? (
-                                recentActivities.map((item) => (
-                                    <div
-                                        key={item.id}
-                                        className="group flex min-w-0 flex-col gap-2.5 rounded-xl border border-transparent p-3 transition-all duration-200 hover:border-[#E5E7EB] hover:bg-[#FAFAFA] sm:flex-row sm:items-center sm:justify-between"
-                                    >
-                                        <div className="flex min-w-0 items-start gap-3 sm:items-center">
-                                            <span
-                                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110 ${
-                                                    item.is_success
-                                                        ? 'bg-[#E6F4EA] text-[#1E8E3E]'
-                                                        : 'bg-[#FCEBEC] text-[#D92020]'
-                                                }`}
-                                            >
-                                                <Icon name={item.is_success ? 'check' : 'close'} className="h-4 w-4" />
-                                            </span>
-                                            <div className="min-w-0 flex-1">
-                                                <div className="flex flex-wrap items-center gap-2">
-                                                    <span className="font-mono text-xs font-semibold text-[#262626]">
-                                                        {item.ip_address}
-                                                    </span>
-                                                    <span className="rounded-md bg-[#F5F5F5] px-2 py-0.5 text-[10px] font-semibold text-[#525252]">
-                                                        {item.causer_name}
-                                                    </span>
-                                                </div>
-                                                <p className="mt-1 break-words text-[11px] leading-4 text-[#7F8C8D]">
-                                                    {item.description}
-                                                </p>
-                                            </div>
-                                        </div>
+                                recentActivities.map((item, idx) => {
+                                    const isHighlighted = highlightedIds.has(item.id);
+                                    const staggerDelay = Math.min(idx * 40, 240);
 
-                                        <span className="pl-12 font-mono text-[10px] text-[#9CA3AF] sm:shrink-0 sm:pl-0 sm:text-right">
-                                            {formatDateTime(item.created_at)}
-                                        </span>
-                                    </div>
-                                ))
+                                    const rowHighlightClass = isHighlighted
+                                        ? item.is_success
+                                            ? 'border-[#1E8E3E]/30 bg-[#E6F4EA]/70'
+                                            : 'border-[#D92020]/30 bg-[#FCEBEC]/70'
+                                        : 'border-transparent hover:border-[#E5E7EB] hover:bg-[#FAFAFA]';
+
+                                    return (
+                                        <div
+                                            key={item.id}
+                                            style={{
+                                                transitionDelay: hasCompletedEntrance ? '0ms' : `${staggerDelay}ms`,
+                                            }}
+                                            className={`group flex min-w-0 flex-col gap-2.5 rounded-xl border p-3 transform-gpu transition-[transform,opacity,background-color,border-color] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between ${
+                                                isEntered ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
+                                            } ${rowHighlightClass}`}
+                                        >
+                                            <div className="flex min-w-0 items-start gap-3 sm:items-center">
+                                                <span
+                                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-110 ${
+                                                        item.is_success
+                                                            ? 'bg-[#E6F4EA] text-[#1E8E3E]'
+                                                            : 'bg-[#FCEBEC] text-[#D92020]'
+                                                    }`}
+                                                >
+                                                    <Icon name={item.is_success ? 'check' : 'close'} className="h-4 w-4" />
+                                                </span>
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex flex-wrap items-center gap-2">
+                                                        <span className="font-mono text-xs font-semibold text-[#262626]">
+                                                            {item.ip_address}
+                                                        </span>
+                                                        <span className="rounded-md bg-[#F5F5F5] px-2 py-0.5 text-[10px] font-semibold text-[#525252]">
+                                                            {item.causer_name}
+                                                        </span>
+                                                    </div>
+                                                    <p className="mt-1 break-words text-[11px] leading-4 text-[#7F8C8D]">
+                                                        {item.description}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <span className="pl-12 font-mono text-[10px] text-[#9CA3AF] sm:shrink-0 sm:pl-0 sm:text-right">
+                                                {formatDateTime(item.created_at)}
+                                            </span>
+                                        </div>
+                                    );
+                                })
                             ) : (
                                 <div className="py-12 text-center">
                                     <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14]">

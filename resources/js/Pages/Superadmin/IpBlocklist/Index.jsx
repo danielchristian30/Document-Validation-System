@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Head, useForm, router, usePage } from '@inertiajs/react';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
 import { PageHeader } from '@/Components/SuperadminUI';
+import StatCard, { StatCardGrid } from '@/Components/StatCard';
 
 const FILTER_OPTIONS = ['Semua', 'Manual', 'Otomatis'];
 
@@ -132,47 +133,6 @@ function StatIcon({ type }) {
             <path d="M12 3v18M3 12h18" />
             <circle cx="12" cy="12" r="9" />
         </svg>
-    );
-}
-
-function StatCard({ label, value, detail, icon, tone = 'maroon' }) {
-    const tones = {
-        maroon: {
-            value: 'text-[#262626]',
-            iconBg: 'bg-[#FCEBEC]',
-            iconText: 'text-[#8B0F14]',
-        },
-        red: {
-            value: 'text-[#D92020]',
-            iconBg: 'bg-[#FCEBEC]',
-            iconText: 'text-[#D92020]',
-        },
-        neutral: {
-            value: 'text-[#262626]',
-            iconBg: 'bg-[#F3F4F6]',
-            iconText: 'text-[#525252]',
-        },
-    };
-
-    const toneStyle = tones[tone] || tones.maroon;
-
-    return (
-        <div className="group relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-6">
-            <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">{label}</p>
-                    <h3 className={`mt-2 font-montserrat text-2xl font-extrabold sm:text-3xl ${toneStyle.value}`}>
-                        {value}
-                    </h3>
-                </div>
-                <div className={`shrink-0 rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 sm:p-3 ${toneStyle.iconBg} ${toneStyle.iconText}`}>
-                    <StatIcon type={icon} />
-                </div>
-            </div>
-            <p className="mt-3 border-t border-[#E5E7EB] pt-3 text-[11px] text-[#7F8C8D] sm:mt-4 sm:text-xs">
-                {detail}
-            </p>
-        </div>
     );
 }
 
@@ -641,31 +601,30 @@ export default function IPBlocklistIndex({
 
                 <div className={glideTransitionClass}>
                     {/* Summary cards */}
-                    <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                    <StatCardGrid variant="dashboard" className="mt-6 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                         <StatCard
                             label="Total IP Diblokir"
-                            value={(blockedIps?.total ?? safeBlockedIps.length).toLocaleString('id-ID')}
+                            value={blockedIps?.total ?? safeBlockedIps.length}
                             detail="Alamat IP dalam daftar blokir aktif"
-                            icon="shield"
+                            icon={<StatIcon type="shield" />}
                             tone="maroon"
                         />
                         <StatCard
                             label="Blokir Otomatis"
-                            value={automaticCount.toLocaleString('id-ID')}
+                            value={automaticCount}
                             detail="Dipicu sistem keamanan"
-                            icon="zap"
+                            icon={<StatIcon type="zap" />}
                             tone="red"
                         />
-                        <div className="col-span-2 lg:col-span-1">
-                            <StatCard
-                                label="Blokir Manual"
-                                value={manualCount.toLocaleString('id-ID')}
-                                detail="Ditambahkan administrator"
-                                icon="manual"
-                                tone="neutral"
-                            />
-                        </div>
-                    </section>
+                        <StatCard
+                            className="col-span-2 lg:col-span-1"
+                            label="Blokir Manual"
+                            value={manualCount}
+                            detail="Ditambahkan administrator"
+                            icon={<StatIcon type="manual" />}
+                            tone="neutral"
+                        />
+                    </StatCardGrid>
 
                     {/* Main table panel */}
                     <section className="mt-8 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-shadow duration-200 hover:shadow-md">
