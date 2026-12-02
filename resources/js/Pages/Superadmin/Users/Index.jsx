@@ -507,7 +507,7 @@ export default function UsersIndex({
 
     return (
         <div onClick={closeDropdown} className="min-h-full w-full min-w-0 overflow-x-clip">
-            <Head title="Manajemen Pengguna - SIVALDEN" />
+            <Head title="Manajemen Pengguna" />
 
             {/* TOAST ALERT */}
             {mounted && toast && createPortal(

@@ -148,23 +148,41 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
-// Menambahkan prefix scope ke setiap selector CSS agar style laporan PDF
-// tidak bocor ke halaman utama. Selector "body" dipetakan ke elemen root laporan.
-function scopePdfCss(css, scope) {
-    return String(css || '')
-        .replace(/@page\s*\{[^}]*\}/g, '')
-        .replace(/(^|\})\s*([^{}@]+)\{/g, (_, close, selectors) => {
-            const scoped = selectors
-                .split(',')
-                .map((selector) => selector.trim())
-                .filter(Boolean)
-                .map((selector) =>
-                    selector === 'body' || selector === 'html' ? scope : `${scope} ${selector}`
-                )
-                .join(', ');
+function summarizeUserAgent(ua) {
+    if (!ua || typeof ua !== 'string') return 'Tidak tersedia';
 
-            return `${close}\n${scoped} {`;
-        });
+    let browser = '';
+    if (/Edg\/([\d.]+)/i.test(ua)) browser = `Edge ${RegExp.$1.split('.')[0]}`;
+    else if (/OPR\/([\d.]+)/i.test(ua)) browser = `Opera ${RegExp.$1.split('.')[0]}`;
+    else if (/Chrome\/([\d.]+)/i.test(ua)) browser = `Chrome ${RegExp.$1.split('.')[0]}`;
+    else if (/Firefox\/([\d.]+)/i.test(ua)) browser = `Firefox ${RegExp.$1.split('.')[0]}`;
+    else if (/Version\/([\d.]+).*Safari/i.test(ua)) browser = `Safari ${RegExp.$1.split('.')[0]}`;
+
+    let os = '';
+    if (/Windows NT 10\.0/i.test(ua)) os = 'Windows 10/11';
+    else if (/Windows/i.test(ua)) os = 'Windows';
+    else if (/Android ([\d.]+)/i.test(ua)) os = `Android ${RegExp.$1}`;
+    else if (/iPhone|iPad/i.test(ua)) os = 'iOS';
+    else if (/Mac OS X/i.test(ua)) os = 'macOS';
+    else if (/Linux/i.test(ua)) os = 'Linux';
+
+    if (browser && os) return `${browser} · ${os}`;
+    if (browser || os) return browser || os;
+    return ua.length > 48 ? `${ua.slice(0, 45)}...` : ua;
+}
+
+function extractExtraProperties(properties) {
+    if (!properties || typeof properties !== 'object') return null;
+
+    const ignoredKeys = new Set(['ip', 'user_agent', 'method', 'route']);
+    const filtered = Object.entries(properties).reduce((acc, [key, val]) => {
+        if (!ignoredKeys.has(key)) {
+            acc[key] = val;
+        }
+        return acc;
+    }, {});
+
+    return Object.keys(filtered).length > 0 ? filtered : null;
 }
 
 function getEventTone(event) {
@@ -846,9 +864,7 @@ export default function SystemLogsIndex({
                 }
             };
 
-            // =========================================================================
             // WORKSHEET 1: RINGKASAN AUDIT
-            // =========================================================================
             const summarySheet = workbook.addWorksheet('Ringkasan Audit');
             summarySheet.columns = [
                 { width: 8 },
@@ -858,7 +874,6 @@ export default function SystemLogsIndex({
                 { width: 38 },
             ];
 
-            // Kop Instansi
             summarySheet.mergeCells('A1:E1');
             const titleCell = summarySheet.getCell('A1');
             titleCell.value = 'SIVALDEN — PEMERINTAH KOTA DENPASAR';
@@ -1035,9 +1050,7 @@ export default function SystemLogsIndex({
             });
             applyRangeBorder(summarySheet, sec3Start, cursorRow, 1, 5);
 
-            // =========================================================================
-            // WORKSHEET 2: RINCIAN SYSTEM LOGS (SEMUA 8 KOLOM LENGKAP)
-            // =========================================================================
+            // WORKSHEET 2: RINCIAN SYSTEM LOGS
             const detailSheet = workbook.addWorksheet('Rincian System Logs');
             detailSheet.columns = [
                 { key: 'no', width: 6 },
@@ -1214,7 +1227,8 @@ export default function SystemLogsIndex({
         }
     };
 
-    // --- 3. EXPORT PDF (A4 LANDSCAPE LENGKAP SEMUA 8 KOLOM + LOGO.WEBP) ---
+    // --- 3. EXPORT PDF (A4 LANDSCAPE PRESISI, ANTI-POTONG & ANTI-OVERFLOW) ---
+    // --- 3. EXPORT PDF (TANPA BADGE KOTAK — TEKS BERWARNA BERSIH) ---
     const exportPDF = async () => {
         if (logsForExport.length === 0) {
             setToast({
@@ -1224,6 +1238,15 @@ export default function SystemLogsIndex({
             });
             return;
         }
+
+        const getLogNameColorClass = (logName) => {
+            const normalized = String(logName || 'default').toLowerCase();
+            if (normalized === 'security') return 'pdf-tone-maroon';
+            if (normalized === 'authentication') return 'pdf-tone-warning';
+            if (normalized === 'user-management') return 'pdf-tone-success';
+            if (normalized === 'document-activity') return 'pdf-tone-info';
+            return 'pdf-tone-neutral';
+        };
 
         const periodLabel = getPeriodLabel();
         const printedAt = new Date().toLocaleString('id-ID', {
@@ -1236,10 +1259,10 @@ export default function SystemLogsIndex({
             .map(
                 (item, idx) => `
                 <tr>
-                    <td class="center">${idx + 1}</td>
-                    <td class="mono bold">${escapeHtml(item.name)}</td>
-                    <td class="right bold">${item.count.toLocaleString('id-ID')}</td>
-                    <td class="right muted">${item.pct}</td>
+                    <td class="pdf-center">${idx + 1}</td>
+                    <td><span class="pdf-status-text ${getLogNameColorClass(item.name)}">${escapeHtml(item.name)}</span></td>
+                    <td class="pdf-right pdf-bold">${item.count.toLocaleString('id-ID')}</td>
+                    <td class="pdf-right pdf-muted">${item.pct}</td>
                 </tr>
             `
             )
@@ -1249,10 +1272,10 @@ export default function SystemLogsIndex({
             .map(
                 (item, idx) => `
                 <tr>
-                    <td class="center">${idx + 1}</td>
-                    <td><span class="badge badge-${item.tone}">${escapeHtml(item.event)}</span></td>
-                    <td class="right bold">${item.count.toLocaleString('id-ID')}</td>
-                    <td class="right muted">${item.pct}</td>
+                    <td class="pdf-center">${idx + 1}</td>
+                    <td><span class="pdf-status-text pdf-tone-${item.tone}">${escapeHtml(item.event)}</span></td>
+                    <td class="pdf-right pdf-bold">${item.count.toLocaleString('id-ID')}</td>
+                    <td class="pdf-right pdf-muted">${item.pct}</td>
                 </tr>
             `
             )
@@ -1261,350 +1284,488 @@ export default function SystemLogsIndex({
         const detailRowsHtml = logsForExport
             .map((log, idx) => {
                 const tone = getEventTone(log.event);
+                const logNameColor = getLogNameColorClass(log.log_name);
                 const routeInfo = [log.properties?.method, log.properties?.route].filter(Boolean).join(' ') || '—';
+                const createdStr = formatDateTime(log.created_at);
+                const updatedStr = formatDateTime(log.updated_at);
+                const uaSummary = summarizeUserAgent(log.properties?.user_agent);
+                const extraProps = extractExtraProperties(log.properties);
 
                 return `
                 <tr>
-                    <td class="center">${idx + 1}</td>
+                    <td class="pdf-center">${idx + 1}</td>
                     <td>
-                        <div class="bold">${escapeHtml(formatDateTime(log.created_at))}</div>
-                        <div class="sub">Upd: ${escapeHtml(formatDateTime(log.updated_at))}</div>
+                        <div class="pdf-bold">${escapeHtml(createdStr)}</div>
+                        ${updatedStr !== createdStr ? `<div class="pdf-sub">Upd: ${escapeHtml(updatedStr)}</div>` : ''}
                     </td>
-                    <td class="mono">${escapeHtml(log.log_name || 'default')}</td>
-                    <td class="bold">${escapeHtml(log.description || 'Tidak ada deskripsi')}</td>
                     <td>
-                        <div class="bold">${escapeHtml(log.causer_name || '—')}</div>
-                        <div class="sub">${escapeHtml(log.causer_role || '—')} · ID ${escapeHtml(log.causer_id ?? '—')}</div>
-                        <div class="sub mono">${escapeHtml(log.causer_type || '—')}</div>
+                        <span class="pdf-status-text ${logNameColor}">${escapeHtml(log.log_name || 'default')}</span>
                     </td>
-                    <td class="mono">${escapeHtml(log.properties?.ip || '—')}</td>
-                    <td class="ua-cell">${escapeHtml(log.properties?.user_agent || 'Tidak tersedia')}</td>
-                    <td class="center">
-                        <span class="badge badge-${tone}">${escapeHtml(log.event || '—')}</span>
+                    <td>
+                        <div class="pdf-bold">${escapeHtml(log.description || 'Tidak ada deskripsi')}</div>
                     </td>
-                    <td class="detail-cell">
-                        <div><strong>ID:</strong> ${escapeHtml(log.id ?? '—')} · <strong>Subj:</strong> ${escapeHtml(log.subject_type || '—')} (${escapeHtml(log.subject_id ?? '—')})</div>
-                        <div><strong>Req:</strong> ${escapeHtml(routeInfo)}</div>
-                        ${log.batch_uuid ? `<div><strong>Batch:</strong> ${escapeHtml(log.batch_uuid)}</div>` : ''}
-                        <div class="props-box">${escapeHtml(JSON.stringify(log.properties || {}))}</div>
+                    <td>
+                        <div class="pdf-bold">${escapeHtml(log.causer_name || '—')}</div>
+                        <div class="pdf-sub">${escapeHtml(log.causer_role || '—')} · ${escapeHtml(log.causer_type || '—')}</div>
+                        ${log.causer_id ? `<div class="pdf-sub pdf-mono">ID: ${escapeHtml(log.causer_id)}</div>` : ''}
+                    </td>
+                    <td>
+                        <div class="pdf-mono pdf-bold">${escapeHtml(log.properties?.ip || '—')}</div>
+                        <div class="pdf-sub">${escapeHtml(uaSummary)}</div>
+                    </td>
+                    <td class="pdf-center">
+                        <span class="pdf-status-text pdf-tone-${tone}">${escapeHtml(log.event || '—')}</span>
+                    </td>
+                    <td class="pdf-detail-cell">
+                        <div><strong>Log ID:</strong> ${escapeHtml(log.id ?? '—')} · <strong>Subj:</strong> ${escapeHtml(log.subject_type || '—')}${log.subject_id ? ` (${escapeHtml(log.subject_id)})` : ''}</div>
+                        <div><strong>Req:</strong> <span class="pdf-mono">${escapeHtml(routeInfo)}</span></div>
+                        ${log.batch_uuid ? `<div><strong>Batch:</strong> <span class="pdf-mono">${escapeHtml(log.batch_uuid)}</span></div>` : ''}
+                        ${extraProps ? `<div class="pdf-props-text">${escapeHtml(JSON.stringify(extraProps))}</div>` : ''}
                     </td>
                 </tr>
             `;
             })
             .join('');
 
-        const printHtml = `
-            <!DOCTYPE html>
-            <html lang="id">
-            <head>
-                <meta charset="utf-8" />
-                <title>Rekapitulasi System Logs</title>
-                <style>
-                    @page { size: A4 landscape; margin: 10mm; }
-                    * { box-sizing: border-box; margin: 0; padding: 0; }
-                    body {
-                        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-                        color: #262626;
-                        font-size: 8.5pt;
-                        line-height: 1.38;
-                        -webkit-print-color-adjust: exact;
-                        print-color-adjust: exact;
-                    }
-                    .kop {
-                        display: flex;
-                        align-items: center;
-                        justify-content: space-between;
-                        border-bottom: 3px solid #8B0F14;
-                        padding-bottom: 8px;
-                        margin-bottom: 10px;
-                    }
-                    .kop-brand { display: flex; align-items: center; gap: 10px; }
-                    .kop-logo {
-                        width: 42px;
-                        height: 42px;
-                        object-fit: contain;
-                        flex-shrink: 0;
-                    }
-                    .kop-title { font-size: 12pt; font-weight: 800; color: #262626; }
-                    .kop-sub { font-size: 7.5pt; color: #7F8C8D; }
-                    .kop-meta { text-align: right; font-size: 7.5pt; color: #525252; }
+        const reportMarkup = `
+            <style>
+                #sivalden-pdf-export-root {
+                    box-sizing: border-box;
+                    width: 1046px;
+                    max-width: 1046px;
+                    margin: 0;
+                    padding: 0;
+                    background: #FFFFFF;
+                    color: #262626;
+                    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+                    font-size: 11px;
+                    line-height: 1.42;
+                }
+                #sivalden-pdf-export-root *,
+                #sivalden-pdf-export-root *::before,
+                #sivalden-pdf-export-root *::after {
+                    box-sizing: border-box;
+                }
+                #sivalden-pdf-export-root table {
+                    border-collapse: collapse;
+                    border-spacing: 0;
+                }
+                #sivalden-pdf-export-root .pdf-layout {
+                    width: 100%;
+                    table-layout: fixed;
+                }
+                #sivalden-pdf-export-root .pdf-layout > tbody > tr > td {
+                    border: none;
+                    padding: 0;
+                    vertical-align: top;
+                }
+                #sivalden-pdf-export-root .pdf-kop {
+                    border-bottom: 3px solid #8B0F14;
+                    padding-bottom: 10px;
+                    margin-bottom: 12px;
+                }
+                #sivalden-pdf-export-root .pdf-logo {
+                    width: 42px;
+                    height: 42px;
+                    object-fit: contain;
+                    display: block;
+                }
+                #sivalden-pdf-export-root .pdf-kop-title {
+                    font-size: 16px;
+                    font-weight: 800;
+                    color: #262626;
+                    letter-spacing: 0.02em;
+                    line-height: 1.2;
+                }
+                #sivalden-pdf-export-root .pdf-kop-sub {
+                    font-size: 10px;
+                    color: #7F8C8D;
+                    margin-top: 2px;
+                }
+                #sivalden-pdf-export-root .pdf-kop-meta {
+                    text-align: right;
+                    font-size: 10px;
+                    color: #525252;
+                    line-height: 1.45;
+                }
+                #sivalden-pdf-export-root .pdf-report-header {
+                    background: #F9FAFB;
+                    border: 1px solid #E5E7EB;
+                    border-left: 4px solid #8B0F14;
+                    border-radius: 6px;
+                    padding: 10px 14px;
+                    margin-bottom: 12px;
+                }
+                #sivalden-pdf-export-root .pdf-report-header h1 {
+                    margin: 0;
+                    font-size: 13.5px;
+                    font-weight: 800;
+                    color: #262626;
+                    line-height: 1.3;
+                }
+                #sivalden-pdf-export-root .pdf-report-header p {
+                    margin: 3px 0 0 0;
+                    font-size: 10px;
+                    color: #525252;
+                }
+                #sivalden-pdf-export-root .pdf-count-text {
+                    font-size: 11px;
+                    font-weight: 800;
+                    color: #8B0F14;
+                }
+                #sivalden-pdf-export-root .pdf-stat-card {
+                    border: 1px solid #E5E7EB;
+                    border-radius: 8px;
+                    padding: 10px 12px;
+                    background: #FFFFFF;
+                }
+                #sivalden-pdf-export-root .pdf-stat-label {
+                    font-size: 9px;
+                    font-weight: 700;
+                    text-transform: uppercase;
+                    color: #7F8C8D;
+                    letter-spacing: 0.03em;
+                }
+                #sivalden-pdf-export-root .pdf-stat-val {
+                    font-size: 18px;
+                    font-weight: 800;
+                    margin-top: 4px;
+                    line-height: 1.15;
+                }
+                #sivalden-pdf-export-root .pdf-stat-desc {
+                    font-size: 9.5px;
+                    color: #7F8C8D;
+                    margin-top: 4px;
+                }
+                #sivalden-pdf-export-root .pdf-text-maroon { color: #8B0F14; }
+                #sivalden-pdf-export-root .pdf-text-amber { color: #A66A00; }
+                #sivalden-pdf-export-root .pdf-text-green { color: #1E8E3E; }
+                #sivalden-pdf-export-root .pdf-section-title {
+                    font-size: 10.5px;
+                    font-weight: 800;
+                    text-transform: uppercase;
+                    letter-spacing: 0.04em;
+                    color: #262626;
+                    margin: 0 0 6px 0;
+                }
+                #sivalden-pdf-export-root table.pdf-data-table {
+                    width: 100%;
+                    table-layout: fixed;
+                    border-collapse: collapse;
+                    font-size: 9.5px;
+                }
+                #sivalden-pdf-export-root table.pdf-data-table thead {
+                    display: table-header-group;
+                }
+                #sivalden-pdf-export-root table.pdf-data-table tr,
+                #sivalden-pdf-export-root .pdf-no-break {
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                }
+                #sivalden-pdf-export-root table.pdf-data-table th {
+                    background: #8B0F14;
+                    color: #FFFFFF;
+                    font-weight: 700;
+                    text-align: left;
+                    padding: 7px 6px;
+                    border: 1px solid #8B0F14;
+                    font-size: 9px;
+                    text-transform: uppercase;
+                    letter-spacing: 0.02em;
+                    line-height: 1.25;
+                    overflow-wrap: break-word;
+                    word-wrap: break-word;
+                }
+                #sivalden-pdf-export-root table.pdf-data-table th.pdf-center,
+                #sivalden-pdf-export-root table.pdf-data-table td.pdf-center {
+                    text-align: center;
+                }
+                #sivalden-pdf-export-root table.pdf-data-table th.pdf-right,
+                #sivalden-pdf-export-root table.pdf-data-table td.pdf-right {
+                    text-align: right;
+                }
+                #sivalden-pdf-export-root table.pdf-data-table td {
+                    padding: 6px 6px;
+                    border: 1px solid #E5E7EB;
+                    vertical-align: top;
+                    line-height: 1.38;
+                    overflow-wrap: break-word;
+                    word-wrap: break-word;
+                    word-break: break-word;
+                }
+                #sivalden-pdf-export-root table.pdf-data-table tbody tr:nth-child(even) {
+                    background: #F9FAFB;
+                }
+                #sivalden-pdf-export-root .pdf-bold { font-weight: 700; }
+                #sivalden-pdf-export-root .pdf-mono { font-family: Consolas, 'Courier New', monospace; }
+                #sivalden-pdf-export-root .pdf-muted { color: #7F8C8D; }
+                #sivalden-pdf-export-root .pdf-sub {
+                    font-size: 8.5px;
+                    color: #7F8C8D;
+                    margin-top: 2px;
+                    line-height: 1.3;
+                }
+                #sivalden-pdf-export-root .pdf-detail-cell {
+                    font-size: 8.8px;
+                    line-height: 1.38;
+                }
+                #sivalden-pdf-export-root .pdf-props-text {
+                    margin-top: 3px;
+                    font-family: Consolas, 'Courier New', monospace;
+                    font-size: 8px;
+                    color: #525252;
+                    line-height: 1.35;
+                    word-break: break-all;
+                }
+                #sivalden-pdf-export-root .pdf-status-text {
+                    font-family: Consolas, 'Courier New', monospace;
+                    font-size: 9px;
+                    font-weight: 700;
+                    line-height: 1.3;
+                }
+                #sivalden-pdf-export-root .pdf-tone-danger { color: #D92020; }
+                #sivalden-pdf-export-root .pdf-tone-success { color: #1E8E3E; }
+                #sivalden-pdf-export-root .pdf-tone-warning { color: #A66A00; }
+                #sivalden-pdf-export-root .pdf-tone-info { color: #1A56DB; }
+                #sivalden-pdf-export-root .pdf-tone-maroon { color: #8B0F14; }
+                #sivalden-pdf-export-root .pdf-tone-neutral { color: #404040; }
+                #sivalden-pdf-export-root .pdf-footer {
+                    margin-top: 14px;
+                    padding-top: 8px;
+                    border-top: 1px solid #E5E7EB;
+                    font-size: 9px;
+                    color: #7F8C8D;
+                }
+            </style>
 
-                    .report-header {
-                        background: #F9FAFB;
-                        border: 1px solid #E5E7EB;
-                        border-left: 4px solid #8B0F14;
-                        border-radius: 6px;
-                        padding: 7px 12px;
-                        margin-bottom: 10px;
-                        display: flex;
-                        justify-content: space-between;
-                        align-items: center;
-                    }
-                    .report-header h1 { font-size: 10.5pt; font-weight: 800; color: #262626; }
-                    .report-header p { font-size: 7.5pt; color: #7F8C8D; margin-top: 2px; }
-
-                    .stats-grid {
-                        display: grid;
-                        grid-template-columns: repeat(4, 1fr);
-                        gap: 8px;
-                        margin-bottom: 12px;
-                    }
-                    .stat-box {
-                        border: 1px solid #E5E7EB;
-                        border-radius: 7px;
-                        padding: 7px 10px;
-                        background: #FFFFFF;
-                    }
-                    .stat-label { font-size: 6.5pt; font-weight: 700; text-transform: uppercase; color: #7F8C8D; letter-spacing: 0.04em; }
-                    .stat-val { font-size: 13pt; font-weight: 800; margin-top: 2px; }
-                    .stat-desc { font-size: 7pt; color: #7F8C8D; margin-top: 1px; }
-                    .text-maroon { color: #8B0F14; }
-                    .text-amber { color: #A66A00; }
-                    .text-green { color: #1E8E3E; }
-
-                    .two-col {
-                        display: grid;
-                        grid-template-columns: 1fr 1fr;
-                        gap: 10px;
-                        margin-bottom: 12px;
-                        align-items: start;
-                    }
-                    .section-title {
-                        font-size: 8pt;
-                        font-weight: 800;
-                        text-transform: uppercase;
-                        letter-spacing: 0.04em;
-                        color: #262626;
-                        margin-bottom: 4px;
-                    }
-                    table {
-                        width: 100%;
-                        border-collapse: collapse;
-                        font-size: 7.5pt;
-                    }
-                    table.detail-table {
-                        table-layout: fixed;
-                        font-size: 7pt;
-                    }
-                    th {
-                        background: #8B0F14;
-                        color: #FFFFFF;
-                        font-weight: 700;
-                        text-align: left;
-                        padding: 5px 5px;
-                        border: 1px solid #8B0F14;
-                        font-size: 6.8pt;
-                        text-transform: uppercase;
-                        letter-spacing: 0.02em;
-                    }
-                    th.center, td.center { text-align: center; }
-                    th.right, td.right { text-align: right; }
-                    td {
-                        padding: 4.5px 5px;
-                        border: 1px solid #E5E7EB;
-                        vertical-align: top;
-                        overflow-wrap: anywhere;
-                        word-break: break-word;
-                    }
-                    tbody tr:nth-child(even) { background: #F9FAFB; }
-                    .bold { font-weight: 700; }
-                    .mono { font-family: Consolas, 'Courier New', monospace; }
-                    .sub { font-size: 6.3pt; color: #7F8C8D; margin-top: 1px; }
-                    .muted { color: #7F8C8D; }
-                    .ua-cell { font-size: 6.3pt; color: #525252; line-height: 1.3; }
-                    .detail-cell { font-size: 6.3pt; line-height: 1.32; }
-                    .props-box {
-                        margin-top: 2px;
-                        padding: 2px 4px;
-                        background: #F3F4F6;
-                        border-radius: 3px;
-                        font-family: Consolas, monospace;
-                        font-size: 5.8pt;
-                        color: #525252;
-                    }
-
-                    .badge {
-                        display: inline-block;
-                        padding: 1.5px 5px;
-                        border-radius: 9999px;
-                        font-family: Consolas, monospace;
-                        font-size: 6.3pt;
-                        font-weight: 700;
-                    }
-                    .badge-danger { background: #FCEBEC; color: #D92020; border: 1px solid #D92020; }
-                    .badge-success { background: #E6F4EA; color: #1E8E3E; border: 1px solid #1E8E3E; }
-                    .badge-warning { background: #FFF4D6; color: #A66A00; border: 1px solid #A66A00; }
-                    .badge-neutral { background: #F3F4F6; color: #525252; border: 1px solid #D1D5DB; }
-
-                    .footer {
-                        margin-top: 12px;
-                        padding-top: 6px;
-                        border-top: 1px solid #E5E7EB;
-                        display: flex;
-                        justify-content: space-between;
-                        font-size: 7pt;
-                        color: #7F8C8D;
-                    }
-                </style>
-            </head>
-            <body>
-                <div class="kop">
-                    <div class="kop-brand">
-                        <img src="${escapeHtml(logoUrl)}" alt="Logo SIVALDEN" class="kop-logo" />
-                        <div>
-                            <div class="kop-title">SIVALDEN</div>
-                            <div class="kop-sub">Sistem Validasi Dokumen Elektronik · Pemerintah Kota Denpasar</div>
-                        </div>
-                    </div>
-                    <div class="kop-meta">
-                        <div><strong>Role:</strong> Superadmin SIVALDEN</div>
-                        <div><strong>Dicetak:</strong> ${escapeHtml(printedAt)} WITA</div>
-                    </div>
+            <div id="sivalden-pdf-export-root">
+                <!-- KOP INSTANSI -->
+                <div class="pdf-kop pdf-no-break">
+                    <table class="pdf-layout">
+                        <colgroup>
+                            <col style="width: 54px;" />
+                            <col />
+                            <col style="width: 260px;" />
+                        </colgroup>
+                        <tbody>
+                            <tr>
+                                <td style="vertical-align: middle;">
+                                    <img
+                                        src="${escapeHtml(logoUrl)}"
+                                        alt="Logo SIVALDEN"
+                                        class="pdf-logo"
+                                        onerror="this.style.display='none'"
+                                    />
+                                </td>
+                                <td style="vertical-align: middle;">
+                                    <div class="pdf-kop-title">SIVALDEN</div>
+                                    <div class="pdf-kop-sub">Sistem Validasi Dokumen Elektronik · Pemerintah Kota Denpasar</div>
+                                </td>
+                                <td class="pdf-kop-meta" style="vertical-align: middle;">
+                                    <div><strong>Role:</strong> Superadmin SIVALDEN</div>
+                                    <div><strong>Dicetak:</strong> ${escapeHtml(printedAt)} WITA</div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
 
-                <div class="report-header">
-                    <div>
-                        <h1>Laporan Rekapitulasi System Logs (Audit Trail)</h1>
-                        <p>Periode Cetak: <strong>${escapeHtml(periodLabel)}</strong> · Filter: ${escapeHtml(activeFilterSummary)}</p>
-                    </div>
-                    <div style="font-size: 8pt; color: #8B0F14; font-weight: 700;">
-                        Total ${logsForExport.length} Catatan Log
-                    </div>
+                <!-- HEADER LAPORAN -->
+                <div class="pdf-report-header pdf-no-break">
+                    <table class="pdf-layout">
+                        <colgroup>
+                            <col />
+                            <col style="width: 185px;" />
+                        </colgroup>
+                        <tbody>
+                            <tr>
+                                <td style="vertical-align: middle;">
+                                    <h1>Laporan Rekapitulasi System Logs (Audit Trail)</h1>
+                                    <p>Periode Cetak: <strong>${escapeHtml(periodLabel)}</strong> &nbsp;·&nbsp; Filter: ${escapeHtml(activeFilterSummary)}</p>
+                                </td>
+                                <td style="text-align: right; vertical-align: middle;">
+                                    <span class="pdf-count-text">Total ${logsForExport.length.toLocaleString('id-ID')} Catatan Log</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
 
-                <div class="stats-grid">
-                    <div class="stat-box">
-                        <div class="stat-label">Log pada Laporan</div>
-                        <div class="stat-val text-maroon">${logsForExport.length.toLocaleString('id-ID')}</div>
-                        <div class="stat-desc">Rentang ${escapeHtml(periodLabel)}</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Aktivitas Hari Ini</div>
-                        <div class="stat-val text-amber">${formatNumber(stats?.today)}</div>
-                        <div class="stat-desc">Berdasarkan waktu hari ini</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Aktivitas Admin</div>
-                        <div class="stat-val text-green">${formatNumber(stats?.admin)}</div>
-                        <div class="stat-desc">Catatan oleh role Admin</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-label">Aktivitas Pegawai</div>
-                        <div class="stat-val">${formatNumber(stats?.employee)}</div>
-                        <div class="stat-desc">Catatan oleh role Pegawai</div>
-                    </div>
-                </div>
+                <!-- 4 KARTU STATISTIK -->
+                <table class="pdf-layout pdf-no-break" style="margin-bottom: 14px;">
+                    <colgroup>
+                        <col style="width: 24.25%;" />
+                        <col style="width: 1%;" />
+                        <col style="width: 24.25%;" />
+                        <col style="width: 1%;" />
+                        <col style="width: 24.25%;" />
+                        <col style="width: 1%;" />
+                        <col style="width: 24.25%;" />
+                    </colgroup>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <div class="pdf-stat-card">
+                                    <div class="pdf-stat-label">Log pada Laporan</div>
+                                    <div class="pdf-stat-val pdf-text-maroon">${logsForExport.length.toLocaleString('id-ID')}</div>
+                                    <div class="pdf-stat-desc">Rentang ${escapeHtml(periodLabel)}</div>
+                                </div>
+                            </td>
+                            <td></td>
+                            <td>
+                                <div class="pdf-stat-card">
+                                    <div class="pdf-stat-label">Aktivitas Hari Ini</div>
+                                    <div class="pdf-stat-val pdf-text-amber">${formatNumber(stats?.today)}</div>
+                                    <div class="pdf-stat-desc">Berdasarkan waktu hari ini</div>
+                                </div>
+                            </td>
+                            <td></td>
+                            <td>
+                                <div class="pdf-stat-card">
+                                    <div class="pdf-stat-label">Aktivitas Admin</div>
+                                    <div class="pdf-stat-val pdf-text-green">${formatNumber(stats?.admin)}</div>
+                                    <div class="pdf-stat-desc">Catatan oleh role Admin</div>
+                                </div>
+                            </td>
+                            <td></td>
+                            <td>
+                                <div class="pdf-stat-card">
+                                    <div class="pdf-stat-label">Aktivitas Pegawai</div>
+                                    <div class="pdf-stat-val">${formatNumber(stats?.employee)}</div>
+                                    <div class="pdf-stat-desc">Catatan oleh role Pegawai</div>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
 
-                <div class="two-col">
-                    <div>
-                        <div class="section-title">Distribusi Kategori Log (Log Name)</div>
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th class="center" style="width: 28px;">No</th>
-                                    <th>Log Name</th>
-                                    <th class="right">Jumlah</th>
-                                    <th class="right">Porsi</th>
-                                </tr>
-                            </thead>
-                            <tbody>${logNameRowsHtml}</tbody>
-                        </table>
-                    </div>
+                <!-- RINGKASAN KATEGORI & EVENT (2 KOLOM SEJAJAR) -->
+                <table class="pdf-layout pdf-no-break" style="margin-bottom: 14px;">
+                    <colgroup>
+                        <col style="width: 49.2%;" />
+                        <col style="width: 1.6%;" />
+                        <col style="width: 49.2%;" />
+                    </colgroup>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <div class="pdf-section-title">Distribusi Kategori Log (Log Name)</div>
+                                <table class="pdf-data-table">
+                                    <colgroup>
+                                        <col style="width: 8%;" />
+                                        <col style="width: 54%;" />
+                                        <col style="width: 20%;" />
+                                        <col style="width: 18%;" />
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th class="pdf-center">No</th>
+                                            <th>Log Name</th>
+                                            <th class="pdf-right">Jumlah</th>
+                                            <th class="pdf-right">Porsi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${logNameRowsHtml}</tbody>
+                                </table>
+                            </td>
+                            <td></td>
+                            <td>
+                                <div class="pdf-section-title">Ringkasan Event Aktivitas</div>
+                                <table class="pdf-data-table">
+                                    <colgroup>
+                                        <col style="width: 8%;" />
+                                        <col style="width: 54%;" />
+                                        <col style="width: 20%;" />
+                                        <col style="width: 18%;" />
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th class="pdf-center">No</th>
+                                            <th>Event</th>
+                                            <th class="pdf-right">Jumlah</th>
+                                            <th class="pdf-right">Porsi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${eventRowsHtml}</tbody>
+                                </table>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
 
-                    <div>
-                        <div class="section-title">Ringkasan Event Aktivitas</div>
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th class="center" style="width: 28px;">No</th>
-                                    <th>Event</th>
-                                    <th class="right">Jumlah</th>
-                                    <th class="right">Porsi</th>
-                                </tr>
-                            </thead>
-                            <tbody>${eventRowsHtml}</tbody>
-                        </table>
-                    </div>
-                </div>
-
+                <!-- TABEL RINCIAN LOG -->
                 <div>
-                    <div class="section-title">Rincian Riwayat Activity Log (Lengkap)</div>
-                    <table class="detail-table">
+                    <div class="pdf-section-title">Rincian Riwayat Activity Log (Lengkap)</div>
+                    <table class="pdf-data-table">
+                        <colgroup>
+                            <col style="width: 4%;" />
+                            <col style="width: 11%;" />
+                            <col style="width: 10%;" />
+                            <col style="width: 16%;" />
+                            <col style="width: 13%;" />
+                            <col style="width: 12%;" />
+                            <col style="width: 10%;" />
+                            <col style="width: 24%;" />
+                        </colgroup>
                         <thead>
                             <tr>
-                                <th class="center" style="width: 3%;">No</th>
-                                <th style="width: 10%;">DateTime</th>
-                                <th style="width: 8%;">Log Name</th>
-                                <th style="width: 13%;">Description</th>
-                                <th style="width: 11%;">Causer</th>
-                                <th style="width: 8%;">IP Address</th>
-                                <th style="width: 15%;">User Agent</th>
-                                <th class="center" style="width: 8%;">Event</th>
-                                <th style="width: 24%;">Detail (Subject, Request & Properties)</th>
+                                <th class="pdf-center">No</th>
+                                <th>Waktu (WITA)</th>
+                                <th>Log Name</th>
+                                <th>Deskripsi</th>
+                                <th>Pelaku (Causer)</th>
+                                <th>IP &amp; Perangkat</th>
+                                <th class="pdf-center">Event</th>
+                                <th>Detail (Subject, Request &amp; Metadata)</th>
                             </tr>
                         </thead>
                         <tbody>${detailRowsHtml}</tbody>
                     </table>
                 </div>
 
-                <div class="footer">
-                    <span>Dokumen audit log ini dihasilkan secara otomatis oleh sistem SIVALDEN.</span>
-                    <span>Dinas Komunikasi, Informatika dan Statistik Kota Denpasar</span>
+                <!-- FOOTER -->
+                <div class="pdf-footer pdf-no-break">
+                    <table class="pdf-layout">
+                        <colgroup>
+                            <col style="width: 55%;" />
+                            <col style="width: 45%;" />
+                        </colgroup>
+                        <tbody>
+                            <tr>
+                                <td>Dokumen audit log ini dihasilkan secara otomatis oleh sistem SIVALDEN.</td>
+                                <td style="text-align: right;">Dinas Komunikasi, Informatika dan Statistik Kota Denpasar</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
-            </body>
-            </html>
+            </div>
         `;
 
         setExportingFormat('pdf');
         setShowExportModal(false);
 
-        const EXPORT_ROOT_ID = 'sivalden-pdf-export-temp';
         let hostElement = null;
         let overlayStyle = null;
 
         try {
-            // Import dinamis agar library hanya dimuat saat ekspor PDF digunakan.
             const html2pdfModule = await import('html2pdf.js');
             const html2pdf = html2pdfModule.default || html2pdfModule;
 
-            const parsedHtml = new DOMParser().parseFromString(printHtml, 'text/html');
-
-            // Host: dipindah jauh di luar layar. Posisi fixed hanya di host,
-            // jadi tidak ikut ter-clone oleh html2pdf.
             hostElement = document.createElement('div');
             hostElement.setAttribute('aria-hidden', 'true');
             hostElement.style.cssText =
-                'position:fixed;left:-10000px;top:0;width:277mm;pointer-events:none;';
-
-            // Elemen yang diberikan ke html2pdf: block biasa, tanpa position fixed.
-            const reportElement = document.createElement('div');
-            reportElement.id = EXPORT_ROOT_ID;
-            reportElement.style.cssText = 'width:277mm;background:#FFFFFF;';
-
-            // CSS laporan di-scope ke #sivalden-pdf-export-temp supaya tidak
-            // menimpa th/td/table/body milik halaman System Logs.
-            const reportStyle = document.createElement('style');
-            reportStyle.textContent = Array.from(parsedHtml.querySelectorAll('style'))
-                .map((styleNode) => scopePdfCss(styleNode.textContent, `#${EXPORT_ROOT_ID}`))
-                .join('\n');
-            reportElement.appendChild(reportStyle);
-
-            const reportBody = document.createElement('div');
-            reportBody.innerHTML = parsedHtml.body.innerHTML;
-            reportElement.appendChild(reportBody);
-
-            hostElement.appendChild(reportElement);
+                'position:fixed;left:-12000px;top:0;width:1046px;height:auto;overflow:visible;opacity:1;pointer-events:none;background:#FFFFFF;';
+            hostElement.innerHTML = reportMarkup;
             document.body.appendChild(hostElement);
 
-            // Sembunyikan overlay bawaan html2pdf (hanya efek visual di layar,
-            // tidak memengaruhi hasil render ke PDF).
             overlayStyle = document.createElement('style');
             overlayStyle.textContent =
                 '.html2pdf__overlay{opacity:0!important;pointer-events:none!important;}';
             document.head.appendChild(overlayStyle);
 
-            // Tunggu logo selesai dimuat sebelum proses konversi.
-            const logoImg = reportElement.querySelector('.kop-logo');
+            const reportElement = hostElement.querySelector('#sivalden-pdf-export-root');
+
+            const logoImg = reportElement?.querySelector('.pdf-logo');
             if (logoImg && !logoImg.complete) {
                 await new Promise((resolve) => {
                     logoImg.onload = resolve;
@@ -1613,10 +1774,20 @@ export default function SystemLogsIndex({
                 });
             }
 
+            if (document.fonts?.ready) {
+                await document.fonts.ready;
+            }
+
+            await new Promise((resolve) => {
+                window.requestAnimationFrame(() => {
+                    window.requestAnimationFrame(resolve);
+                });
+            });
+
             const dateStamp = new Date().toISOString().slice(0, 10);
             await html2pdf()
                 .set({
-                    margin: 10,
+                    margin: [10, 10, 10, 10],
                     filename: `sivalden-system-logs-${exportPeriod}-${dateStamp}.pdf`,
                     image: { type: 'jpeg', quality: 0.98 },
                     html2canvas: {
@@ -1624,6 +1795,10 @@ export default function SystemLogsIndex({
                         useCORS: true,
                         backgroundColor: '#FFFFFF',
                         logging: false,
+                        width: 1046,
+                        windowWidth: 1046,
+                        scrollX: 0,
+                        scrollY: 0,
                     },
                     jsPDF: {
                         unit: 'mm',
@@ -1632,14 +1807,24 @@ export default function SystemLogsIndex({
                     },
                     pagebreak: {
                         mode: ['css', 'legacy'],
-                        avoid: ['tr'],
+                        avoid: ['tr', '.pdf-no-break'],
                     },
                 })
                 .from(reportElement)
                 .save();
+
+            setToast({
+                id: Date.now(),
+                type: 'success',
+                message: `Rekap System Logs PDF periode ${periodLabel} berhasil diunduh.`,
+            });
         } catch (error) {
-            // Error hanya dicatat di console, tanpa toast merah.
             console.error('Proses ekspor PDF mengalami error:', error);
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: 'Gagal membuat file PDF. Silakan coba lagi.',
+            });
         } finally {
             if (hostElement) hostElement.remove();
             if (overlayStyle) overlayStyle.remove();
@@ -1746,7 +1931,7 @@ export default function SystemLogsIndex({
                                     className="inline-flex h-[38px] w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                                 >
                                     <DownloadIcon />
-                                    Cetak / Ekspor
+                                    Download Logs
                                 </button>
                             </div>
                         </div>
@@ -2062,7 +2247,6 @@ export default function SystemLogsIndex({
                 maxWidthClass="max-w-lg"
                 onClose={() => setShowExportModal(false)}
             >
-                {/* Header Modal */}
                 <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
                     <div className="flex items-center gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14]">
@@ -2099,7 +2283,6 @@ export default function SystemLogsIndex({
                         aria-label="Rentang Waktu Rekap"
                         className="relative mt-2 grid grid-cols-3 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-1"
                     >
-                        {/* Sliding Indicator (konsisten maroon SIVALDEN) */}
                         <div
                             aria-hidden="true"
                             style={{
@@ -2160,9 +2343,9 @@ export default function SystemLogsIndex({
                     </div>
                 </div>
 
-                {/* Pilihan Format Unduhan (Excel .xlsx, PDF, CSV) */}
+                {/* Pilihan Format Unduhan */}
                 <div className="mt-4 space-y-2.5">
-                    {/* Opsi Excel .xlsx (Hijau) */}
+                    {/* Opsi Excel .xlsx */}
                     <div className="group flex flex-col gap-3 rounded-xl border border-[#1E8E3E]/25 bg-[#E6F4EA]/40 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1E8E3E]/40 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-start gap-3">
                             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E6F4EA] text-[#1E8E3E] transition-transform duration-200 group-hover:scale-105">
@@ -2199,7 +2382,7 @@ export default function SystemLogsIndex({
                         </button>
                     </div>
 
-                    {/* Opsi PDF (Merah SIVALDEN) */}
+                    {/* Opsi PDF */}
                     <div className="group flex flex-col gap-3 rounded-xl border border-[#8B0F14]/20 bg-[#FCEBEC]/40 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B0F14]/40 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-start gap-3">
                             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FCEBEC] text-[#8B0F14] transition-transform duration-200 group-hover:scale-105">
@@ -2236,7 +2419,7 @@ export default function SystemLogsIndex({
                         </button>
                     </div>
 
-                    {/* Opsi CSV (Netral Gelap) */}
+                    {/* Opsi CSV */}
                     <div className="group flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#D1D5DB] hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-start gap-3">
                             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E5E7EB]/70 text-[#262626] transition-transform duration-200 group-hover:scale-105">
@@ -2265,7 +2448,6 @@ export default function SystemLogsIndex({
                     </div>
                 </div>
 
-                {/* Footer Modal */}
                 <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">
                     <button
                         type="button"
@@ -2286,7 +2468,6 @@ export default function SystemLogsIndex({
             >
                 {selectedLog && (
                     <>
-                        {/* Modal header */}
                         <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-4">
                             <div className="pr-4">
                                 <h2 className="font-montserrat text-lg font-bold text-[#262626]">
@@ -2308,7 +2489,6 @@ export default function SystemLogsIndex({
                             </button>
                         </div>
 
-                        {/* Description */}
                         <div className="mt-5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
@@ -2330,7 +2510,6 @@ export default function SystemLogsIndex({
                             </div>
                         </div>
 
-                        {/* Log information */}
                         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <div className="rounded-xl border border-[#E5E7EB] p-4">
                                 <h3 className="mb-3 font-montserrat text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">
@@ -2348,7 +2527,6 @@ export default function SystemLogsIndex({
                                 </dl>
                             </div>
 
-                            {/* User and request */}
                             <div className="rounded-xl border border-[#E5E7EB] p-4">
                                 <h3 className="mb-3 font-montserrat text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">
                                     Pengguna dan Request
@@ -2365,7 +2543,6 @@ export default function SystemLogsIndex({
                             </div>
                         </div>
 
-                        {/* Timestamp */}
                         <div className="mt-4 rounded-xl border border-[#E5E7EB] p-4">
                             <h3 className="mb-3 font-montserrat text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">
                                 Timestamp
@@ -2388,7 +2565,6 @@ export default function SystemLogsIndex({
                             </div>
                         </div>
 
-                        {/* Properties */}
                         <div className="mt-4 rounded-xl border border-[#E5E7EB] p-4">
                             <h3 className="mb-2 font-montserrat text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">
                                 Properties (JSON)
@@ -2399,7 +2575,6 @@ export default function SystemLogsIndex({
                             </pre>
                         </div>
 
-                        {/* Modal footer */}
                         <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">
                             <button
                                 type="button"

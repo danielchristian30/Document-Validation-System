@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { PageHeader } from '@/Components/AdminUI';
 
@@ -131,6 +131,21 @@ function Icon({ name, className = 'h-5 w-5' }) {
                 />
             </svg>
         ),
+        refresh: (
+            <svg
+                className={className}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.8}
+            >
+                <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                />
+            </svg>
+        ),
     };
 
     return icons[name] || null;
@@ -139,7 +154,7 @@ function Icon({ name, className = 'h-5 w-5' }) {
 function PanelHeader({ title, subtitle, action }) {
     return (
         <div className="flex flex-col gap-2 border-b border-[#E5E7EB] pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+            <div className="min-w-0">
                 <h3 className="font-montserrat text-base font-bold text-[#262626]">
                     {title}
                 </h3>
@@ -273,11 +288,11 @@ export default function AdminDashboard({
     const revoked = Number(stats.revoked ?? 0);
 
     const safeDocuments = Array.isArray(recentDocuments)
-        ? recentDocuments
+        ? recentDocuments.slice(0, 5)
         : [];
 
     const safeActivities = Array.isArray(recentActivities)
-        ? recentActivities
+        ? recentActivities.slice(0, 5)
         : [];
 
     const activityTones = {
@@ -362,12 +377,10 @@ export default function AdminDashboard({
                                     title="Dokumen Terbaru"
                                     subtitle={`Dokumen terbaru yang diunggah oleh pegawai bidang ${bidang}`}
                                     action={
-                                        <Link
-                                            href="/admin/document-management"
-                                            className="w-fit text-[11px] font-semibold text-[#8B0F14] transition-colors hover:text-[#E6001A] hover:underline"
-                                        >
-                                            Kelola dokumen
-                                        </Link>
+                                        <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#F5F5F5] px-3 py-1 text-[10px] font-semibold text-[#7F8C8D]">
+                                            <span className="h-1.5 w-1.5 rounded-full bg-[#1E8E3E]" />
+                                            Pembaruan otomatis
+                                        </span>
                                     }
                                 />
                             </div>
@@ -457,6 +470,12 @@ export default function AdminDashboard({
                             <PanelHeader
                                 title="Aktivitas Terbaru"
                                 subtitle="Perubahan terakhir pada dokumen bidang."
+                                action={
+                                    <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#F5F5F5] px-3 py-1 text-[10px] font-semibold text-[#7F8C8D]">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-[#1E8E3E]" />
+                                        Pembaruan otomatis
+                                    </span>
+                                }
                             />
 
                             {safeActivities.length === 0 ? (

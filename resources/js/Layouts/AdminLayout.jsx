@@ -77,7 +77,7 @@ function NavIcon({ name, className = 'h-5 w-5' }) {
 function NavigationLinks({ url, onNavigate, isDrawer = false, drawerOpen = true }) {
     const items = [
         { name: 'Dashboard', href: '/admin/dashboard', icon: 'dashboard', active: url.startsWith('/admin/dashboard') },
-        { name: 'Manajemen Dokumen', href: '/admin/document-management/categories', icon: 'document', active: url.startsWith('/admin/document-management/categories') },
+        { name: 'Manajemen Dokumen', href: '/admin/document-management/categories', icon: 'document', active: url.startsWith('/admin/document-management') },
         { name: 'Manajemen Pegawai', href: '/admin/employee-management', icon: 'employees', active: url.startsWith('/admin/employee-management') },
         { name: 'Rekapitulasi Dokumen', href: '/admin/document-recap', icon: 'recap', active: url.startsWith('/admin/document-recap') },
     ];

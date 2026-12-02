@@ -707,7 +707,7 @@ function DocumentCategoriesIndex({ categories = [], bidang: propBidang = null })
                         }}
                         className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-semibold text-[#525252] transition-all duration-200 hover:bg-[#F5F5F5] hover:text-[#262626] active:scale-[0.98]"
                     >
-                        Pencabutan Validitas
+                        Pencabutan Dokumen
                     </Link>
                 </div>
 
