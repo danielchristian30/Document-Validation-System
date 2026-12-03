@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { Head, usePage } from '@inertiajs/react';
 import ExcelJS from 'exceljs';
 import AdminLayout from '@/Layouts/AdminLayout';
-import { EmptyState, Icon, PageHeader, PanelHeader, SearchField, StatCard, StatusBadge } from '@/Components/AdminUI';
+import { EmptyState, Icon, PageHeader, PanelHeader, SearchField, StatusBadge } from '@/Components/AdminUI';
+import StatCard, { StatCardGrid } from '@/Components/StatCard';
 
 // Data rekapitulasi berdasarkan periode (7 Hari, 30 Hari, Semua Data)
 const RECAP_DATA = {
@@ -11,14 +12,12 @@ const RECAP_DATA = {
     total: 64,
     valid: 60,
     revoked: 4,
-    trend: [
-      ['Sen', 8],
-      ['Sel', 11],
-      ['Rab', 9],
-      ['Kam', 12],
-      ['Jum', 10],
-      ['Sab', 7],
-      ['Min', 7],
+    topValidated: [
+      { id: '1', document_number: 'DOC-2026-0001', title: 'Laporan Validasi Data Statistik Sektoral 2026', verifications: 42 },
+      { id: '2', document_number: 'DOC-2026-0004', title: 'Surat Keterangan Domisili Usaha', verifications: 31 },
+      { id: '3', document_number: 'DOC-2026-0007', title: 'Kompilasi Data Kependudukan Triwulan III', verifications: 24 },
+      { id: '4', document_number: 'DOC-2026-0009', title: 'Profil Wilayah Kecamatan Denpasar Barat', verifications: 18 },
+      { id: '5', document_number: 'DOC-2026-0012', title: 'Berita Acara Rekonsiliasi Data Sektoral', verifications: 11 },
     ],
     cats: [
       ['Laporan Statistik', 24],
@@ -32,12 +31,12 @@ const RECAP_DATA = {
     total: 248,
     valid: 232,
     revoked: 16,
-    trend: [
-      ['Minggu 1', 34],
-      ['Minggu 2', 48],
-      ['Minggu 3', 57],
-      ['Minggu 4', 62],
-      ['Minggu 5', 47],
+    topValidated: [
+      { id: '1', document_number: 'DOC-2026-0001', title: 'Laporan Validasi Data Statistik Sektoral 2026', verifications: 168 },
+      { id: '2', document_number: 'DOC-2026-0007', title: 'Kompilasi Data Kependudukan Triwulan III', verifications: 129 },
+      { id: '3', document_number: 'DOC-2026-0004', title: 'Surat Keterangan Domisili Usaha', verifications: 94 },
+      { id: '4', document_number: 'DOC-2026-0015', title: 'Surat Izin Penelitian Sektor TIK', verifications: 76 },
+      { id: '5', document_number: 'DOC-2026-0009', title: 'Profil Wilayah Kecamatan Denpasar Barat', verifications: 53 },
     ],
     cats: [
       ['Laporan Statistik', 92],
@@ -50,13 +49,12 @@ const RECAP_DATA = {
     total: 2480,
     valid: 2382,
     revoked: 98,
-    trend: [
-      ['Jun', 302],
-      ['Jul', 344],
-      ['Agu', 376],
-      ['Sep', 402],
-      ['Okt', 498],
-      ['Nov', 558],
+    topValidated: [
+      { id: '1', document_number: 'DOC-2026-0001', title: 'Laporan Validasi Data Statistik Sektoral 2026', verifications: 1420 },
+      { id: '2', document_number: 'DOC-2026-0007', title: 'Kompilasi Data Kependudukan Triwulan III', verifications: 1105 },
+      { id: '3', document_number: 'DOC-2026-0009', title: 'Profil Wilayah Kecamatan Denpasar Barat', verifications: 892 },
+      { id: '4', document_number: 'DOC-2026-0004', title: 'Surat Keterangan Domisili Usaha', verifications: 764 },
+      { id: '5', document_number: 'DOC-2026-0015', title: 'Surat Izin Penelitian Sektor TIK', verifications: 618 },
     ],
     cats: [
       ['Laporan Statistik', 912],
@@ -94,6 +92,14 @@ const MONTH_MAP = {
   des: 11,
 };
 
+const BAR_SHADES = [
+  'bg-[#8B0F14]',
+  'bg-[#A3161C]',
+  'bg-[#B8252B]',
+  'bg-[#CC444A]',
+  'bg-[#DC6B70]',
+];
+
 // Seed Log Aktivitas Dokumen
 const INITIAL_LOGS = [
   { id: 1, document: 'Surat Keterangan Domisili', category: 'Surat Keterangan', actor: 'Ni Made Puspita', action: 'Dokumen ditandatangani', date: '28 Okt 2026, 09.42', status: 'Valid' },
@@ -113,6 +119,72 @@ const INITIAL_LOGS = [
   { id: 15, document: 'Laporan Evaluasi Statistik Sektoral', category: 'Laporan Statistik', actor: 'I Putu Aditya', action: 'Dokumen diunggah', date: '18 Sep 2026, 15.40', status: 'Valid' },
   { id: 16, document: 'Profil Demografi Kecamatan Denpasar Selatan', category: 'Profil Wilayah', actor: 'Ni Luh Sari', action: 'Dokumen diterbitkan', date: '22 Agu 2026, 11.10', status: 'Valid' },
 ];
+
+function getNiceScaleMax(maxVal) {
+  if (maxVal <= 0) return 30;
+  if (maxVal <= 15) return Math.max(3, Math.ceil(maxVal / 3) * 3);
+  if (maxVal <= 60) return Math.ceil(maxVal / 15) * 15;
+  if (maxVal <= 300) return Math.ceil(maxVal / 60) * 60;
+  return Math.ceil(maxVal / 300) * 300;
+}
+
+function formatAnimatedValue(val, decimals = 0) {
+  if (decimals > 0) {
+    return Number(val).toFixed(decimals).replace('.', ',');
+  }
+  return Math.round(Number(val)).toLocaleString('id-ID');
+}
+
+function AnimatedNumber({ value, triggerKey = 0, decimals = 0, suffix = '', duration = 750 }) {
+  const numericTarget = Number(value) || 0;
+  const [displayValue, setDisplayValue] = useState(numericTarget);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      setDisplayValue(numericTarget);
+      return undefined;
+    }
+
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      setDisplayValue(numericTarget);
+      return undefined;
+    }
+
+    let frameId = 0;
+    let startTime = null;
+
+    setDisplayValue(0);
+
+    const step = (timestamp) => {
+      if (startTime === null) startTime = timestamp;
+      const elapsed = timestamp - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+
+      setDisplayValue(numericTarget * eased);
+
+      if (progress < 1) {
+        frameId = window.requestAnimationFrame(step);
+      } else {
+        setDisplayValue(numericTarget);
+      }
+    };
+
+    frameId = window.requestAnimationFrame(step);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+    };
+  }, [numericTarget, triggerKey, duration]);
+
+  return (
+    <>
+      {formatAnimatedValue(displayValue, decimals)}
+      {suffix}
+    </>
+  );
+}
 
 function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max-w-lg', children }) {
   const [shouldRender, setShouldRender] = useState(false);
@@ -193,7 +265,7 @@ function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max
         role="dialog"
         aria-modal="true"
         onClick={(event) => event.stopPropagation()}
-        className={`relative my-auto max-h-[calc(100dvh-1rem)] w-full ${maxWidthClass} overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none sm:max-h-[calc(100dvh-2rem)] sm:p-6 ${
+        className={`relative my-auto max-h-[calc(100dvh-1rem)] w-full ${maxWidthClass} overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-2xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none sm:max-h-[calc(100dvh-2rem)] sm:p-6 ${
           isVisible
             ? 'translate-y-0 scale-100 opacity-100 duration-[300ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
             : 'translate-y-2.5 scale-[0.96] opacity-0 duration-[200ms] ease-in'
@@ -259,7 +331,6 @@ function filterLogsByPeriod(logsList, targetPeriod) {
     .map((entry) => entry.parsedDate)
     .filter((dateObj) => dateObj instanceof Date && !Number.isNaN(dateObj.getTime()));
 
-  // Gunakan waktu saat ini jika data dari API (created_at), atau tanggal log terbaru jika data seed
   const referenceDate = hasIsoDate
     ? new Date()
     : validDates.length > 0
@@ -282,10 +353,13 @@ export default function DocumentRecapIndex() {
     props.auth?.user?.division ||
     'Bidang Statistik';
 
-  const [isEntered, setIsEntered] = useState(false);
   const [period, setPeriod] = useState('30hari');
   const [exportPeriod, setExportPeriod] = useState('30hari');
+  const [activeBarIndex, setActiveBarIndex] = useState(0);
   const [mounted, setMounted] = useState(false);
+  const [isPageVisible, setIsPageVisible] = useState(false);
+  const [animCycle, setAnimCycle] = useState(0);
+  const [isChartReady, setIsChartReady] = useState(false);
   const [toast, setToast] = useState(null);
   const [showExportModal, setShowExportModal] = useState(false);
   const [exportingFormat, setExportingFormat] = useState(null);
@@ -307,31 +381,61 @@ export default function DocumentRecapIndex() {
   useEffect(() => {
     setMounted(true);
 
-    if (typeof window === 'undefined') return undefined;
-
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      setIsEntered(true);
+    if (typeof window === 'undefined') {
+      setIsPageVisible(true);
       return undefined;
     }
 
-    let frameId1 = 0;
-    let frameId2 = 0;
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      setIsPageVisible(true);
+      return undefined;
+    }
 
-    frameId1 = window.requestAnimationFrame(() => {
-      frameId2 = window.requestAnimationFrame(() => {
-        setIsEntered(true);
+    let frame1 = 0;
+    let frame2 = 0;
+    frame1 = window.requestAnimationFrame(() => {
+      frame2 = window.requestAnimationFrame(() => {
+        setIsPageVisible(true);
       });
     });
 
     return () => {
-      window.cancelAnimationFrame(frameId1);
-      window.cancelAnimationFrame(frameId2);
+      window.cancelAnimationFrame(frame1);
+      window.cancelAnimationFrame(frame2);
     };
   }, []);
 
-  const glideTransitionClass = `transform-gpu transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-    isEntered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2.5'
-  }`;
+  // Jalankan ulang animasi gauge, batang, progres kategori, dan angka saat period berubah atau refresh
+  useEffect(() => {
+    setActiveBarIndex(0);
+
+    if (typeof window === 'undefined') {
+      setIsChartReady(true);
+      return undefined;
+    }
+
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      setIsChartReady(true);
+      return undefined;
+    }
+
+    setIsChartReady(false);
+    let frame1 = 0;
+    let frame2 = 0;
+
+    frame1 = window.requestAnimationFrame(() => {
+      frame2 = window.requestAnimationFrame(() => {
+        setIsChartReady(true);
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(frame1);
+      window.cancelAnimationFrame(frame2);
+    };
+  }, [period, animCycle]);
 
   // Tutup toast otomatis setelah 4.5 detik (Kecuali tipe loading)
   useEffect(() => {
@@ -345,12 +449,41 @@ export default function DocumentRecapIndex() {
   }, [toast]);
 
   const d = RECAP_DATA[period] || RECAP_DATA['30hari'];
+  const topValidatedList = (d.topValidated || []).map((item) => ({
+    ...item,
+    verifications: Number(item.verifications ?? item.checks ?? 0),
+  }));
   const pct = (n, totalVal = d.total) =>
     totalVal > 0 ? `${((n / totalVal) * 100).toFixed(1).replace('.', ',')}%` : '0,0%';
-  const validWidth = d.total > 0 ? (d.valid / d.total) * 100 : 0;
-  const revokedWidth = d.total > 0 ? (d.revoked / d.total) * 100 : 0;
-  const maxTrend = Math.max(...d.trend.map((x) => x[1]), 1);
+  const pctNum = (n, totalVal = d.total) =>
+    totalVal > 0 ? (n / totalVal) * 100 : 0;
+
+  // Perhitungan Statistik Chart Verifikasi Terbanyak
+  const totalTopVerifications = topValidatedList.reduce((sum, item) => sum + item.verifications, 0);
+  const avgTopVerificationsNum = topValidatedList.length > 0
+    ? totalTopVerifications / topValidatedList.length
+    : 0;
+  const highestShareNum = topValidatedList[0]
+    ? pctNum(topValidatedList[0].verifications, totalTopVerifications)
+    : 0;
+  const rawMaxValidated = Math.max(...topValidatedList.map((x) => x.verifications), 0);
+  const yAxisMax = getNiceScaleMax(rawMaxValidated);
+  const yAxisTicks = [
+    yAxisMax,
+    Math.round((yAxisMax * 2) / 3),
+    Math.round(yAxisMax / 3),
+    0,
+  ];
+  const activeValidatedDoc = topValidatedList[activeBarIndex] || topValidatedList[0] || null;
   const maxCat = Math.max(...d.cats.map((x) => x[1]), 1);
+
+  // Perhitungan Donut Chart Status (Performance Gauge Sweep)
+  const validRatio = pctNum(d.valid);
+  const revokedRatio = pctNum(d.revoked);
+  const donutRadius = 42;
+  const donutCircumference = 2 * Math.PI * donutRadius;
+  const validArcLength = (validRatio / 100) * donutCircumference;
+  const revokedArcLength = (revokedRatio / 100) * donutCircumference;
 
   // Filter berdasarkan kata kunci pencarian
   const searchedLogs = useMemo(() => {
@@ -388,21 +521,22 @@ export default function DocumentRecapIndex() {
     setShowExportModal(true);
   };
 
-  // Handler Refresh dengan Toast Konsisten
+  // Handler Refresh dengan Toast Konsisten + Replay Animasi Statistik
   const handleRefreshLogs = () => {
     setIsRefreshing(true);
     setToast({
       id: Date.now(),
       type: 'loading',
-      message: 'Sedang memuat ulang log aktivitas dokumen...',
+      message: 'Sedang memuat ulang statistik dan log aktivitas dokumen...',
     });
 
     setTimeout(() => {
       setIsRefreshing(false);
+      setAnimCycle((prev) => prev + 1);
       setToast({
         id: Date.now(),
         type: 'success',
-        message: 'Log aktivitas dokumen berhasil diperbarui.',
+        message: 'Statistik dan log aktivitas dokumen berhasil diperbarui.',
       });
     }, 600);
   };
@@ -444,10 +578,10 @@ export default function DocumentRecapIndex() {
       const summarySheet = workbook.addWorksheet('Ringkasan Rekapitulasi');
       summarySheet.columns = [
         { width: 8 },
-        { width: 32 },
+        { width: 24 },
+        { width: 38 },
         { width: 18 },
-        { width: 18 },
-        { width: 36 },
+        { width: 22 },
       ];
 
       // Kop Instansi
@@ -514,32 +648,32 @@ export default function DocumentRecapIndex() {
 
       cursorRow += 1;
       const sec1Cols = summarySheet.getRow(cursorRow);
-      sec1Cols.values = ['No', 'Indikator', 'Jumlah', 'Persentase', 'Keterangan'];
+      sec1Cols.values = ['No', 'Indikator', 'Keterangan', 'Jumlah', 'Persentase'];
       sec1Cols.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF262626' } };
       sec1Cols.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
       sec1Cols.alignment = { vertical: 'middle', horizontal: 'center' };
       sec1Cols.height = 20;
 
       const statRows = [
-        [1, 'Total Dokumen', exportRecap.total, '100,0%', 'Seluruh dokumen pada periode terpilih', 'FF262626'],
-        [2, 'Dokumen Valid', exportRecap.valid, pct(exportRecap.valid, exportRecap.total), 'Dokumen sah dan berlaku', 'FF1E8E3E'],
-        [3, 'Dokumen Dicabut', exportRecap.revoked, pct(exportRecap.revoked, exportRecap.total), 'Dokumen dinyatakan tidak berlaku', 'FFD92020'],
+        [1, 'Total Dokumen', 'Seluruh dokumen pada periode terpilih', exportRecap.total, '100,0%', 'FF262626'],
+        [2, 'Dokumen Valid', 'Dokumen sah dan berlaku', exportRecap.valid, pct(exportRecap.valid, exportRecap.total), 'FF1E8E3E'],
+        [3, 'Dokumen Dicabut', 'Dokumen dinyatakan tidak berlaku', exportRecap.revoked, pct(exportRecap.revoked, exportRecap.total), 'FFD92020'],
       ];
 
-      statRows.forEach(([no, label, count, share, desc, hexColor]) => {
+      statRows.forEach(([no, label, desc, count, share, hexColor]) => {
         cursorRow += 1;
         const row = summarySheet.getRow(cursorRow);
-        row.values = [no, label, count, share, desc];
+        row.values = [no, label, desc, count, share];
         row.height = 20;
         row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
         row.getCell(2).font = { name: 'Calibri', size: 10, bold: true, color: { argb: hexColor } };
         row.getCell(2).alignment = { vertical: 'middle' };
-        row.getCell(3).numFmt = '#,##0';
-        row.getCell(3).font = { name: 'Calibri', size: 10, bold: true, color: { argb: hexColor } };
-        row.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
-        row.getCell(4).font = { name: 'Calibri', size: 10, color: { argb: hexColor } };
+        row.getCell(3).alignment = { vertical: 'middle' };
+        row.getCell(4).numFmt = '#,##0';
+        row.getCell(4).font = { name: 'Calibri', size: 10, bold: true, color: { argb: hexColor } };
         row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
-        row.getCell(5).alignment = { vertical: 'middle' };
+        row.getCell(5).font = { name: 'Calibri', size: 10, color: { argb: hexColor } };
+        row.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
       });
       applyRangeBorder(summarySheet, 8, cursorRow, 1, 5);
 
@@ -556,7 +690,7 @@ export default function DocumentRecapIndex() {
 
       cursorRow += 1;
       const sec2Cols = summarySheet.getRow(cursorRow);
-      sec2Cols.values = ['No', 'Kategori Dokumen', 'Jumlah Berkas', 'Proporsi', 'Keterangan'];
+      sec2Cols.values = ['No', 'Kategori Dokumen', 'Keterangan', 'Jumlah Berkas', 'Persentase'];
       sec2Cols.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF262626' } };
       sec2Cols.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
       sec2Cols.alignment = { vertical: 'middle', horizontal: 'center' };
@@ -568,28 +702,28 @@ export default function DocumentRecapIndex() {
         row.values = [
           idx + 1,
           label,
+          `Kelompok dokumen ${label}`,
           value,
           pct(value, exportRecap.total),
-          `Kelompok dokumen ${label}`,
         ];
         row.height = 20;
         row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
         row.getCell(2).font = { name: 'Calibri', size: 10, bold: true };
         row.getCell(2).alignment = { vertical: 'middle' };
-        row.getCell(3).numFmt = '#,##0';
-        row.getCell(3).font = { name: 'Calibri', size: 10, bold: true };
-        row.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
+        row.getCell(3).alignment = { vertical: 'middle' };
+        row.getCell(4).numFmt = '#,##0';
+        row.getCell(4).font = { name: 'Calibri', size: 10, bold: true };
         row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
-        row.getCell(5).alignment = { vertical: 'middle' };
+        row.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
       });
       applyRangeBorder(summarySheet, sec2Start, cursorRow, 1, 5);
 
-      // Section 3: Tren Dokumen
+      // Section 3: Dokumen Paling Sering Diverifikasi
       cursorRow += 2;
       const sec3Start = cursorRow;
       summarySheet.mergeCells(`A${cursorRow}:E${cursorRow}`);
       const sec3Header = summarySheet.getCell(`A${cursorRow}`);
-      sec3Header.value = `3. TREN DOKUMEN (${periodLabel.toUpperCase()})`;
+      sec3Header.value = `3. DOKUMEN PALING SERING DIVERIFIKASI (${periodLabel.toUpperCase()})`;
       sec3Header.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
       sec3Header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF262626' } };
       sec3Header.alignment = { vertical: 'middle', indent: 1 };
@@ -597,32 +731,52 @@ export default function DocumentRecapIndex() {
 
       cursorRow += 1;
       const sec3Cols = summarySheet.getRow(cursorRow);
-      sec3Cols.values = ['No', 'Rentang Waktu', 'Jumlah Dokumen', 'Proporsi', 'Keterangan'];
+      sec3Cols.values = ['No', 'Nomor Dokumen', 'Judul Dokumen', 'Total Verifikasi', 'Persentase'];
       sec3Cols.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF262626' } };
       sec3Cols.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
       sec3Cols.alignment = { vertical: 'middle', horizontal: 'center' };
       sec3Cols.height = 20;
 
-      exportRecap.trend.forEach(([label, value], idx) => {
+      const exportTopValidated = (exportRecap.topValidated || []).map((item) => ({
+        ...item,
+        verifications: Number(item.verifications ?? item.checks ?? 0),
+      }));
+      const exportTopVerificationsSum = exportTopValidated.reduce(
+        (sum, item) => sum + item.verifications,
+        0
+      );
+
+      if (exportTopValidated.length > 0) {
+        exportTopValidated.forEach((item, idx) => {
+          cursorRow += 1;
+          const row = summarySheet.getRow(cursorRow);
+          row.values = [
+            idx + 1,
+            item.document_number,
+            item.title,
+            item.verifications,
+            pct(item.verifications, exportTopVerificationsSum),
+          ];
+          row.height = 20;
+          row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+          row.getCell(2).font = { name: 'Consolas', size: 10, bold: true, color: { argb: 'FF8B0F14' } };
+          row.getCell(2).alignment = { vertical: 'middle' };
+          row.getCell(3).font = { name: 'Calibri', size: 10, bold: true };
+          row.getCell(3).alignment = { vertical: 'middle' };
+          row.getCell(4).numFmt = '#,##0';
+          row.getCell(4).font = { name: 'Calibri', size: 10, bold: true };
+          row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
+          row.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
+        });
+      } else {
         cursorRow += 1;
-        const row = summarySheet.getRow(cursorRow);
-        row.values = [
-          idx + 1,
-          label,
-          value,
-          pct(value, exportRecap.total),
-          `Distribusi dokumen pada ${label}`,
-        ];
-        row.height = 20;
-        row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
-        row.getCell(2).font = { name: 'Calibri', size: 10, bold: true };
-        row.getCell(2).alignment = { vertical: 'middle' };
-        row.getCell(3).numFmt = '#,##0';
-        row.getCell(3).font = { name: 'Calibri', size: 10, bold: true };
-        row.getCell(3).alignment = { horizontal: 'right', vertical: 'middle' };
-        row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
-        row.getCell(5).alignment = { vertical: 'middle' };
-      });
+        summarySheet.mergeCells(`A${cursorRow}:E${cursorRow}`);
+        const emptyTopCell = summarySheet.getCell(`A${cursorRow}`);
+        emptyTopCell.value = 'Belum ada riwayat verifikasi validitas pada periode ini.';
+        emptyTopCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF7F8C8D' } };
+        emptyTopCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        summarySheet.getRow(cursorRow).height = 22;
+      }
       applyRangeBorder(summarySheet, sec3Start, cursorRow, 1, 5);
 
       // =========================================================================
@@ -793,17 +947,33 @@ export default function DocumentRecapIndex() {
       )
       .join('');
 
-    const trendRowsHtml = exportRecap.trend
-      .map(
-        ([label, value], idx) => `
+    const exportTopValidated = (exportRecap.topValidated || []).map((item) => ({
+      ...item,
+      verifications: Number(item.verifications ?? item.checks ?? 0),
+    }));
+    const topValidatedRowsHtml =
+      exportTopValidated.length > 0
+        ? exportTopValidated
+            .map(
+              (item, idx) => `
+                <tr>
+                  <td class="center">${idx + 1}</td>
+                  <td>
+                    <div class="bold">${escapeHtml(item.title)}</div>
+                    <div class="sub mono">${escapeHtml(item.document_number)}</div>
+                  </td>
+                  <td class="right bold nowrap">${item.verifications.toLocaleString('id-ID')} verifikasi</td>
+                </tr>
+              `
+            )
+            .join('')
+        : `
           <tr>
-            <td class="center">${idx + 1}</td>
-            <td>${escapeHtml(label)}</td>
-            <td class="right bold">${value.toLocaleString('id-ID')}</td>
+            <td colspan="3" class="center muted" style="padding: 12px;">
+              Belum ada riwayat verifikasi validitas.
+            </td>
           </tr>
-        `
-      )
-      .join('');
+        `;
 
     const logRowsHtml =
       exportLogsList.length > 0
@@ -908,7 +1078,7 @@ export default function DocumentRecapIndex() {
 
           .two-col {
             display: grid;
-            grid-template-columns: 1fr 1.35fr;
+            grid-template-columns: 1.35fr 1fr;
             gap: 12px;
             margin-bottom: 16px;
             align-items: start;
@@ -946,6 +1116,7 @@ export default function DocumentRecapIndex() {
           }
           tbody tr:nth-child(even) { background: #F9FAFB; }
           .bold { font-weight: 700; }
+          .mono { font-family: Consolas, 'Courier New', monospace; }
           .sub { font-size: 7.5pt; color: #7F8C8D; margin-top: 1px; }
           .muted { color: #7F8C8D; }
           .nowrap { white-space: nowrap; }
@@ -1000,7 +1171,7 @@ export default function DocumentRecapIndex() {
           <div class="stat-box">
             <div class="stat-label">Total Dokumen</div>
             <div class="stat-val text-maroon">${exportRecap.total.toLocaleString('id-ID')}</div>
-            <div class="stat-desc">Dokumen pada periode</div>
+            <div class="stat-desc">Secara Keseluruhan</div>
           </div>
           <div class="stat-box">
             <div class="stat-label">Dokumen Valid</div>
@@ -1016,16 +1187,16 @@ export default function DocumentRecapIndex() {
 
         <div class="two-col">
           <div>
-            <div class="section-title">Tren Dokumen</div>
+            <div class="section-title">Verifikasi Terbanyak</div>
             <table>
               <thead>
                 <tr>
                   <th class="center" style="width: 34px;">No</th>
-                  <th>Rentang</th>
+                  <th>Dokumen</th>
                   <th class="right">Jumlah</th>
                 </tr>
               </thead>
-              <tbody>${trendRowsHtml}</tbody>
+              <tbody>${topValidatedRowsHtml}</tbody>
             </table>
           </div>
 
@@ -1037,7 +1208,7 @@ export default function DocumentRecapIndex() {
                   <th class="center" style="width: 34px;">No</th>
                   <th>Kategori</th>
                   <th class="right">Jumlah</th>
-                  <th class="right">Porsi</th>
+                  <th class="right">Persentase</th>
                 </tr>
               </thead>
               <tbody>${catRowsHtml}</tbody>
@@ -1110,6 +1281,11 @@ export default function DocumentRecapIndex() {
     ['Valid', d.valid, 'bg-[#1E8E3E]', 'Dokumen sah dan berlaku.'],
     ['Dicabut', d.revoked, 'bg-[#D92020]', 'Dokumen dinyatakan tidak berlaku.'],
   ];
+
+  const getSectionRevealClass = (delayClass = '') =>
+    `transform-gpu transition-[opacity,transform] duration-[500ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${delayClass} ${
+      isPageVisible ? 'translate-y-0 opacity-100' : 'translate-y-2.5 opacity-0'
+    }`;
 
   return (
     <AdminLayout>
@@ -1215,12 +1391,12 @@ export default function DocumentRecapIndex() {
       >
         {/* Header Modal */}
         <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14]">
               <Icon name="download" size={20} />
             </div>
-            <div>
-              <h3 className="font-montserrat text-base font-bold text-[#262626]">
+            <div className="min-w-0">
+              <h3 className="font-montserrat text-sm font-bold text-[#262626] sm:text-base">
                 Download Rekapitulasi Dokumen
               </h3>
               <p className="mt-0.5 text-xs text-[#7F8C8D]">
@@ -1234,7 +1410,7 @@ export default function DocumentRecapIndex() {
             onClick={() => setShowExportModal(false)}
             disabled={isExporting}
             aria-label="Tutup modal download rekap"
-            className="rounded-lg p-1.5 text-[#7F8C8D] transition duration-200 hover:bg-[#F5F5F5] hover:text-[#262626] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+            className="shrink-0 rounded-lg p-1.5 text-[#7F8C8D] transition duration-200 hover:bg-[#F5F5F5] hover:text-[#262626] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -1252,7 +1428,6 @@ export default function DocumentRecapIndex() {
             aria-label="Rentang Waktu Rekap"
             className="relative mt-2 grid grid-cols-3 rounded-xl border border-[#E5E7EB] bg-[#F5F5F5] p-1"
           >
-            {/* Sliding Indicator (konsisten maroon SIVALDEN) */}
             <div
               aria-hidden="true"
               style={{
@@ -1274,7 +1449,7 @@ export default function DocumentRecapIndex() {
                   aria-checked={isSelected}
                   disabled={isExporting}
                   onClick={() => setExportPeriod(option.value)}
-                  className={`relative z-10 whitespace-nowrap rounded-lg px-2 py-2 text-center text-[11px] font-semibold transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B0F14]/40 disabled:cursor-not-allowed disabled:opacity-50 sm:text-xs ${
+                  className={`relative z-10 rounded-lg px-1.5 py-2 text-center text-[10px] font-semibold leading-tight transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8B0F14]/40 disabled:cursor-not-allowed disabled:opacity-50 sm:px-2 sm:text-xs ${
                     isSelected
                       ? 'text-white'
                       : 'text-[#525252] hover:text-[#262626]'
@@ -1290,23 +1465,23 @@ export default function DocumentRecapIndex() {
         {/* Ringkasan Parameter Laporan Bidang */}
         <div className="mt-4 space-y-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-xs">
           <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-            <span className="text-[#7F8C8D]">Unit / Bidang</span>
-            <span className="font-semibold text-[#262626]">{bidang}</span>
+            <span className="shrink-0 text-[#7F8C8D]">Unit / Bidang</span>
+            <span className="truncate font-semibold text-[#262626]">{bidang}</span>
           </div>
           <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-            <span className="text-[#7F8C8D]">Periode Rekap</span>
+            <span className="shrink-0 text-[#7F8C8D]">Periode Rekap</span>
             <span className="font-semibold text-[#8B0F14] transition-colors duration-200">
               {PERIOD_LABELS[exportPeriod]}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 border-b border-[#E5E7EB] pb-2">
-            <span className="text-[#7F8C8D]">Total Dokumen Periode</span>
+            <span className="shrink-0 text-[#7F8C8D]">Total Dokumen Periode</span>
             <span className="font-mono font-semibold text-[#262626]">
               {exportRecap.total.toLocaleString('id-ID')} dokumen
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#7F8C8D]">Log Aktivitas Terfilter</span>
+            <span className="shrink-0 text-[#7F8C8D]">Log Aktivitas Terfilter</span>
             <span
               className={`font-mono font-semibold transition-colors duration-200 ${
                 exportLogsList.length === 0 ? 'text-[#D92020]' : 'text-[#262626]'
@@ -1319,7 +1494,6 @@ export default function DocumentRecapIndex() {
 
         {/* Pilihan Format Unduhan (Excel .xlsx & PDF) */}
         <div className="mt-4 space-y-2.5">
-          {/* Opsi Excel .xlsx (Hijau) */}
           <div className="group flex flex-col gap-3 rounded-xl border border-[#1E8E3E]/25 bg-[#E6F4EA]/40 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#1E8E3E]/40 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E6F4EA] text-[#1E8E3E] transition-transform duration-200 group-hover:scale-105">
@@ -1332,7 +1506,7 @@ export default function DocumentRecapIndex() {
                   Microsoft Excel (.xlsx)
                 </p>
                 <p className="mt-0.5 text-[11px] leading-4 text-[#525252]">
-                  Format native .xlsx (2 sheet) berisi ringkasan statistik, kategori, tren, dan log aktivitas dokumen.
+                  Format native .xlsx (2 sheet) berisi ringkasan statistik, kategori, verifikasi terbanyak, dan log aktivitas dokumen.
                 </p>
               </div>
             </div>
@@ -1340,7 +1514,7 @@ export default function DocumentRecapIndex() {
               type="button"
               onClick={handleExportExcel}
               disabled={isExporting}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#1E8E3E] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#166E2E] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#1E8E3E] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#166E2E] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {exportingFormat === 'excel' ? (
                 <>
@@ -1356,7 +1530,6 @@ export default function DocumentRecapIndex() {
             </button>
           </div>
 
-          {/* Opsi PDF (Merah SIVALDEN) */}
           <div className="group flex flex-col gap-3 rounded-xl border border-[#8B0F14]/20 bg-[#FCEBEC]/40 p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B0F14]/40 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FCEBEC] text-[#8B0F14] transition-transform duration-200 group-hover:scale-105">
@@ -1377,7 +1550,7 @@ export default function DocumentRecapIndex() {
               type="button"
               onClick={handleExportPdf}
               disabled={isExporting}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#8B0F14] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex w-full shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#8B0F14] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-all duration-200 hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {exportingFormat === 'pdf' ? (
                 <>
@@ -1407,357 +1580,615 @@ export default function DocumentRecapIndex() {
         </div>
       </AnimatedModal>
 
-      <div className="w-full min-w-0">
-        {/* Header */}
-        <div className={glideTransitionClass}>
-          <PageHeader
-            title="Rekapitulasi Dokumen"
-            description={`Ringkasan rekapitulasi dan log aktivitas dokumen yang dikelola ${bidang}.`}
-          />
-        </div>
+      {/* Header */}
+      <div className={getSectionRevealClass()}>
+        <PageHeader
+          title="Rekapitulasi Dokumen"
+          description={`Ringkasan rekapitulasi dan log aktivitas dokumen yang dikelola ${bidang}.`}
+        />
+      </div>
 
-        <div className={glideTransitionClass}>
-          {/* Filter Periode */}
-          <section className="mb-5 flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-bold text-[#262626]">Periode Rekapitulasi</p>
-              <p className="mt-1 text-[10px] text-[#7F8C8D]">
-                Pilih rentang waktu untuk melihat ringkasan rekapitulasi.
+      {/* Filter Periode */}
+      <section
+        className={`mb-5 flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between ${getSectionRevealClass('delay-[60ms]')}`}
+      >
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-[#262626]">Periode Rekapitulasi</p>
+          <p className="mt-1 text-[10px] text-[#7F8C8D]">
+            Pilih rentang waktu untuk melihat ringkasan rekapitulasi.
+          </p>
+        </div>
+        <label className="flex w-full flex-col gap-1.5 text-xs sm:w-auto sm:flex-row sm:items-center sm:gap-2">
+          <span className="text-[#7F8C8D]">Periode</span>
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-[#262626] outline-none transition-colors duration-200 focus:border-[#8B0F14] sm:w-auto sm:min-w-[180px]"
+          >
+            {PERIOD_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+
+      {/* Metric Cards */}
+      <StatCardGrid
+        variant="compact"
+        rounded="xl"
+        baseDelay={110}
+        triggerKey={animCycle}
+        className="grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3"
+      >
+        <StatCard
+          label="Total Dokumen"
+          value={d.total}
+          detail="Secara Keseluruhan"
+          icon={<Icon name="document" size={19} />}
+          tone="maroon"
+        />
+        <StatCard
+          label="Dokumen Valid"
+          value={d.valid}
+          detail={`${pct(d.valid)} dari total`}
+          icon={<Icon name="check" size={19} />}
+          tone="green"
+        />
+        <StatCard
+          className="sm:col-span-2 lg:col-span-1"
+          label="Dokumen Dicabut"
+          value={d.revoked}
+          detail={`${pct(d.revoked)} dari total`}
+          icon={<Icon name="shield" size={19} />}
+          tone="red"
+        />
+      </StatCardGrid>
+
+      {/* BARIS VISUALISASI 1: STATISTIK VERIFIKASI TERBANYAK (7 KOLOM) & KOMPOSISI STATUS (5 KOLOM) */}
+      <section className={`mt-6 grid grid-cols-1 gap-4 lg:grid-cols-12 ${getSectionRevealClass('delay-[160ms]')}`}>
+        {/* 1. Grafik Statistik Dokumen Paling Sering Diverifikasi */}
+        <div className="flex min-w-0 flex-col rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-5 lg:col-span-7">
+          <PanelHeader
+            title="Statistik Dokumen dengan Verifikasi Terbanyak"
+            subtitle="Distribusi verifikasi validitas publik tertinggi."
+            action={
+              <span className="w-fit shrink-0 rounded-full bg-[#FCEBEC] px-2.5 py-0.5 text-[10px] font-semibold text-[#8B0F14]">
+                Top {topValidatedList.length} Dokumen
+              </span>
+            }
+          />
+
+          {/* Strip Indikator Statistik (Responsif Mobile 1 Kolom -> Tablet/Desktop 3 Kolom) */}
+          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3 sm:gap-2.5">
+            <div className="flex items-center justify-between rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 transition-colors duration-200 hover:border-[#8B0F14]/25 sm:block">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#7F8C8D]">
+                Total Verifikasi Top {topValidatedList.length}
+              </p>
+              <p className="font-montserrat text-sm font-extrabold text-[#262626] sm:mt-0.5 sm:text-base">
+                <AnimatedNumber value={totalTopVerifications} triggerKey={animCycle} duration={750} />{' '}
+                <span className="text-[10px] font-normal text-[#7F8C8D]">verifikasi</span>
               </p>
             </div>
-            <label className="flex items-center gap-2 text-xs">
-              <span className="text-[#7F8C8D]">Periode</span>
-              <select
-                value={period}
-                onChange={(e) => setPeriod(e.target.value)}
-                className="min-w-[170px] rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-[#262626] outline-none focus:border-[#8B0F14]"
-              >
-                {PERIOD_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </section>
 
-          {/* Metric Cards */}
-          <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-            <StatCard
-              label="Total Dokumen"
-              value={d.total.toLocaleString('id-ID')}
-              detail="Dokumen pada periode"
-              icon="document"
-              tone="maroon"
-            />
-            <StatCard
-              label="Dokumen Valid"
-              value={d.valid.toLocaleString('id-ID')}
-              detail={`${pct(d.valid)} dari total`}
-              icon="check"
-              tone="green"
-            />
-            <div className="col-span-2 lg:col-span-1">
-              <StatCard
-                label="Dokumen Dicabut"
-                value={d.revoked.toLocaleString('id-ID')}
-                detail={`${pct(d.revoked)} dari total`}
-                icon="shield"
-                tone="red"
-              />
-            </div>
-          </section>
-
-          {/* 1 BARIS GRID: TREN DOKUMEN, KOMPOSISI STATUS, REKAP PER KATEGORI */}
-          <section className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {/* 1. Bar Chart Tren */}
-            <div className="flex min-w-0 flex-col rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
-              <PanelHeader
-                title="Tren Dokumen"
-                subtitle="Jumlah dokumen masuk pada rentang waktu."
-              />
-              <div className="mt-5 flex flex-1 items-end overflow-x-auto pb-1">
-                <div className="flex h-44 w-full min-w-[240px] items-end gap-2 border-b border-l border-[#E5E7EB] px-2 pb-2 pl-3">
-                  {d.trend.map(([label, value]) => (
-                    <div
-                      key={label}
-                      className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
-                    >
-                      <span className="text-[9px] font-semibold text-[#525252]">
-                        {value}
-                      </span>
-                      <div
-                        className="flex w-full max-w-10 items-end"
-                        style={{ height: `${Math.max((value / maxTrend) * 78, 5)}%` }}
-                      >
-                        <div className="h-full w-full rounded-t-md bg-[#8B0F14] transition-all duration-300" />
-                      </div>
-                      <span className="w-full truncate text-center text-[9px] text-[#7F8C8D]">
-                        {label}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <div className="flex items-center justify-between rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 transition-colors duration-200 hover:border-[#8B0F14]/25 sm:block">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#7F8C8D]">
+                Rata-rata Verifikasi
+              </p>
+              <p className="font-montserrat text-sm font-extrabold text-[#262626] sm:mt-0.5 sm:text-base">
+                <AnimatedNumber value={avgTopVerificationsNum} decimals={1} triggerKey={animCycle} duration={800} />{' '}
+                <span className="text-[10px] font-normal text-[#7F8C8D]">/dok</span>
+              </p>
             </div>
 
-            {/* 2. Breakdown Status */}
-            <div className="flex min-w-0 flex-col rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
-              <PanelHeader
-                title="Komposisi Status"
-                subtitle="Perbandingan status dokumen pada periode."
-              />
-
-              <div className="mt-5 flex flex-1 flex-col justify-center">
-                <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#F5F5F5]">
-                  <div
-                    className="bg-[#1E8E3E] transition-all duration-300"
-                    style={{ width: `${validWidth}%` }}
-                  />
-                  <div
-                    className="bg-[#D92020] transition-all duration-300"
-                    style={{ width: `${revokedWidth}%` }}
-                  />
-                </div>
-
-                <div className="mt-5 space-y-4">
-                  {statusItems.map(([label, value, color, desc]) => (
-                    <div key={label} className="rounded-lg bg-[#F9FAFB] p-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="flex items-center gap-2 text-xs font-semibold text-[#262626]">
-                          <i className={`h-2.5 w-2.5 shrink-0 rounded-full ${color}`} />
-                          {label}
-                        </span>
-                        <b className="text-xs text-[#262626]">
-                          {value.toLocaleString('id-ID')}{' '}
-                          <span className="font-normal text-[#7F8C8D]">
-                            ({pct(value)})
-                          </span>
-                        </b>
-                      </div>
-                      <p className="ml-4 mt-1 text-[10px] text-[#7F8C8D]">{desc}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+            <div className="flex items-center justify-between rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 transition-colors duration-200 hover:border-[#8B0F14]/25 sm:block">
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-[#7F8C8D]">
+                Proporsi Tertinggi
+              </p>
+              <p className="font-montserrat text-sm font-extrabold text-[#8B0F14] sm:mt-0.5 sm:text-base">
+                <AnimatedNumber value={highestShareNum} decimals={1} suffix="%" triggerKey={animCycle} duration={850} />
+              </p>
             </div>
+          </div>
 
-            {/* 3. Progress per Kategori (Scrollable saat kategori banyak) */}
-            <div className="flex min-w-0 flex-col rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
-              <PanelHeader
-                title="Rekap Kategori"
-                subtitle="Jumlah dokumen berdasarkan kelompok."
-                action={
-                  <span className="w-fit shrink-0 rounded-full bg-[#FCEBEC] px-2.5 py-0.5 text-[10px] font-semibold text-[#8B0F14]">
-                    {d.cats.length} Kategori
-                  </span>
-                }
-              />
-              <div className="mt-4 max-h-48 space-y-3.5 overflow-y-auto pr-1.5 [scrollbar-color:#D1D5DB_transparent] [scrollbar-width:thin]">
-                {d.cats.map(([label, value], idx) => (
-                  <div key={`${label}-${idx}`}>
-                    <div className="mb-1 flex items-center justify-between gap-3">
-                      <span className="truncate text-xs text-[#525252]" title={label}>
-                        {label}
+          {/* Vertical Statistical Column Chart dengan Y-Axis & Gridlines */}
+          {topValidatedList.length > 0 ? (
+            <>
+              <div className="mt-5 overflow-x-auto pb-1">
+                <div className="flex min-w-[320px] gap-2 sm:gap-3">
+                  {/* Sumbu Y (Skala Numerik) */}
+                  <div className="flex h-48 shrink-0 flex-col justify-between pb-9 text-right font-mono text-[10px] text-[#7F8C8D]">
+                    {yAxisTicks.map((tick, idx) => (
+                      <span key={idx} className="leading-none">
+                        {tick.toLocaleString('id-ID')}
                       </span>
-                      <b className="shrink-0 text-xs text-[#262626]">
-                        {value.toLocaleString('id-ID')}
-                      </b>
+                    ))}
+                  </div>
+
+                  {/* Area Plot Grafik */}
+                  <div className="relative min-w-0 flex-1">
+                    {/* Garis Kisi Horizontal (Gridlines) */}
+                    <div className="pointer-events-none absolute inset-x-0 top-0 bottom-9 flex flex-col justify-between">
+                      {yAxisTicks.map((_, idx) => (
+                        <div
+                          key={idx}
+                          className={`w-full border-b ${
+                            idx === yAxisTicks.length - 1
+                              ? 'border-[#D1D5DB]'
+                              : 'border-dashed border-[#E5E7EB]'
+                          }`}
+                        />
+                      ))}
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-[#F1F2F3]">
-                      <div
-                        className="h-full rounded-full bg-[#8B0F14] transition-all duration-300"
-                        style={{ width: `${(value / maxCat) * 100}%` }}
-                      />
+
+                    {/* Batang Vertikal Interaktif */}
+                    <div className="relative z-10 flex h-48 items-end gap-1.5 px-1 sm:gap-3 sm:px-2">
+                      {topValidatedList.map((item, idx) => {
+                        const heightPct = Math.max((item.verifications / yAxisMax) * 100, 6);
+                        const isActive = idx === activeBarIndex;
+                        const sharePct = pct(item.verifications, totalTopVerifications);
+
+                        return (
+                          <button
+                            key={item.id || idx}
+                            type="button"
+                            onMouseEnter={() => setActiveBarIndex(idx)}
+                            onFocus={() => setActiveBarIndex(idx)}
+                            onClick={() => setActiveBarIndex(idx)}
+                            aria-label={`${item.title} (${item.verifications} verifikasi)`}
+                            className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end focus:outline-none"
+                          >
+                            {/* Area Batang (156px = h-48 minus 36px label X) */}
+                            <div className="flex h-[156px] w-full flex-col items-center justify-end">
+                              <span
+                                className={`mb-1 font-mono text-[10px] font-bold transition-colors duration-200 ${
+                                  isActive ? 'text-[#8B0F14]' : 'text-[#525252]'
+                                }`}
+                              >
+                                <AnimatedNumber
+                                  value={item.verifications}
+                                  triggerKey={animCycle}
+                                  duration={650 + idx * 75}
+                                />
+                              </span>
+
+                              <div
+                                style={{
+                                  height: isChartReady ? `${heightPct}%` : '0%',
+                                  transitionDelay: `${idx * 75}ms`,
+                                }}
+                                className={`relative flex w-full max-w-[44px] flex-col items-center justify-start overflow-hidden rounded-t-lg transform-gpu transition-[height,opacity,transform,box-shadow] duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                                  BAR_SHADES[idx] || 'bg-[#8B0F14]'
+                                } ${
+                                  isActive
+                                    ? 'ring-2 ring-[#8B0F14]/30 ring-offset-1 brightness-105'
+                                    : 'opacity-85 group-hover:-translate-y-0.5 group-hover:opacity-100'
+                                }`}
+                              >
+                                {heightPct >= 28 && isChartReady && (
+                                  <span className="mt-1.5 hidden text-[9px] font-semibold text-white/95 sm:inline">
+                                    {sharePct}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Label Sumbu X (Nama Dokumen) */}
+                            <div className="mt-2 flex h-7 w-full items-start justify-center px-0.5">
+                              <span
+                                title={item.title}
+                                className={`line-clamp-2 w-full break-words text-center text-[9px] leading-[12px] transition-colors duration-200 sm:text-[10px] sm:leading-[13px] ${
+                                  isActive ? 'font-bold text-[#8B0F14]' : 'font-medium text-[#525252]'
+                                }`}
+                              >
+                                {item.title}
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                ))}
+                </div>
               </div>
-            </div>
-          </section>
 
-          {/* LOG AKTIVITAS DOKUMEN DENGAN SEARCH, REFRESH, DOWNLOAD REKAP & PAGINASI */}
-          <section className="mt-6 min-w-0 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-sm">
-            {/* HEADER TABEL: SEARCH, REFRESH & DOWNLOAD REKAP */}
-            <div className="flex flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-5">
-              <div>
-                <h3 className="font-montserrat text-base font-bold text-[#262626]">
-                  Aktivitas Dokumen Terbaru
-                </h3>
-                <p className="mt-0.5 text-xs text-[#7F8C8D]">
-                  Jejak aktivitas dokumen pada rentang {PERIOD_LABELS[period]}.
+              {/* Panel Sorotan Dokumen Terpilih (Judul Lengkap Tanpa Terpotong) */}
+              {activeValidatedDoc && (
+                <div
+                  key={`${period}-${activeValidatedDoc.id}`}
+                  className="mt-4 flex flex-col gap-2 rounded-xl border border-[#8B0F14]/20 bg-[#FCEBEC]/45 px-3.5 py-2.5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <p className="font-mono text-[11px] font-semibold text-[#8B0F14]">
+                      {activeValidatedDoc.document_number}
+                    </p>
+                    <p className="mt-0.5 break-words text-xs font-bold text-[#262626]">
+                      {activeValidatedDoc.title}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#8B0F14]/15 pt-2 sm:flex-col sm:items-end sm:justify-center sm:gap-0.5 sm:border-t-0 sm:pt-0">
+                    <span className="font-montserrat text-sm font-extrabold text-[#262626]">
+                      {activeValidatedDoc.verifications.toLocaleString('id-ID')} verifikasi
+                    </span>
+                    <span className="text-[10px] font-semibold text-[#8B0F14]">
+                      Persentase {pct(activeValidatedDoc.verifications, totalTopVerifications)}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex flex-1 items-center justify-center py-10 text-center text-xs text-[#7F8C8D]">
+              Belum ada riwayat verifikasi validitas pada periode ini.
+            </div>
+          )}
+        </div>
+
+        {/* 2. Komposisi Status dengan SVG Performance Gauge Donut Chart */}
+        <div className="flex min-w-0 flex-col rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-5 lg:col-span-5">
+          <PanelHeader
+            title="Persentase Komposisi Status Dokumen"
+            subtitle="Proporsi validitas dokumen pada periode."
+          />
+
+          <div className="mt-5 flex flex-1 flex-col justify-between gap-4">
+            {/* Donut Performance Gauge SVG (Selalu Berdampingan di Semua Layar) */}
+            <div className="flex flex-row items-center justify-center gap-3.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-left sm:gap-5 sm:p-4">
+              <div className="relative h-24 w-24 shrink-0 sm:h-28 sm:w-28">
+                <svg className="h-full w-full overflow-visible" viewBox="0 0 112 112" aria-hidden="true">
+                  {/* Track Lingkaran Dasar */}
+                  <circle
+                    cx="56"
+                    cy="56"
+                    r={donutRadius}
+                    fill="none"
+                    stroke="#E5E7EB"
+                    strokeWidth="14"
+                  />
+
+                  {/* Busur Hijau (Valid) dengan Rotasi & Sweep Performance Gauge */}
+                  <g
+                    style={{
+                      transform: isChartReady ? 'rotate(-90deg)' : 'rotate(-165deg)',
+                      transformOrigin: '56px 56px',
+                    }}
+                    className="transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  >
+                    <circle
+                      cx="56"
+                      cy="56"
+                      r={donutRadius}
+                      fill="none"
+                      stroke="#1E8E3E"
+                      strokeWidth="14"
+                      strokeLinecap={validArcLength > 6 ? 'round' : 'butt'}
+                      strokeDasharray={`${isChartReady ? validArcLength : 0} ${donutCircumference}`}
+                      strokeDashoffset="0"
+                      className="transition-[stroke-dasharray] duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                    />
+                  </g>
+
+                  {/* Busur Merah (Dicabut) Menyusul Setelah Busur Hijau */}
+                  <g
+                    style={{
+                      transform: isChartReady ? 'rotate(-90deg)' : 'rotate(-165deg)',
+                      transformOrigin: '56px 56px',
+                    }}
+                    className="transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                  >
+                    <circle
+                      cx="56"
+                      cy="56"
+                      r={donutRadius}
+                      fill="none"
+                      stroke="#D92020"
+                      strokeWidth="14"
+                      strokeDasharray={`${isChartReady ? revokedArcLength : 0} ${donutCircumference}`}
+                      strokeDashoffset={isChartReady ? -validArcLength : 0}
+                      style={{ transitionDelay: '180ms' }}
+                      className="transition-[stroke-dasharray,stroke-dashoffset] duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                    />
+                  </g>
+                </svg>
+
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="font-montserrat text-xs font-extrabold text-[#262626] sm:text-sm">
+                    <AnimatedNumber value={validRatio} decimals={1} suffix="%" triggerKey={animCycle} duration={900} />
+                  </span>
+                  <span className="text-[8px] font-semibold uppercase tracking-wider text-[#1E8E3E] sm:text-[9px]">
+                    Valid
+                  </span>
+                </div>
+              </div>
+
+              <div className="min-w-0 flex-1 space-y-1.5 text-xs sm:flex-initial sm:space-y-2">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#7F8C8D]">
+                    Rasio Keabsahan
+                  </p>
+                  <p className="mt-0.5 font-montserrat text-base font-extrabold text-[#262626]">
+                    <AnimatedNumber value={d.valid} triggerKey={animCycle} duration={850} />{' '}
+                    <span className="text-xs font-normal text-[#7F8C8D]">
+                      / {d.total.toLocaleString('id-ID')}
+                    </span>
+                  </p>
+                </div>
+                <p className="text-[11px] leading-4 text-[#525252]">
+                  Tingkat pencabutan dokumen berada pada angka{' '}
+                  <strong className="text-[#D92020]">
+                    <AnimatedNumber value={revokedRatio} decimals={1} suffix="%" triggerKey={animCycle} duration={900} />
+                  </strong>.
                 </p>
               </div>
+            </div>
 
-              <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center lg:w-auto">
-                <div className="flex w-full items-center gap-2 sm:w-auto">
-                  <div className="w-full sm:w-64">
-                    <SearchField
-                      value={searchQuery}
-                      onChange={setSearchQuery}
-                      placeholder="Cari aktivitas..."
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleRefreshLogs}
-                    disabled={isRefreshing}
-                    title="Refresh Log Aktivitas"
-                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#7F8C8D] shadow-sm transition hover:bg-[#F5F5F5] hover:text-[#262626] disabled:opacity-50"
-                  >
-                    <svg
-                      className={`h-4 w-4 ${isRefreshing ? 'animate-spin text-[#8B0F14]' : ''}`}
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                  </button>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleOpenExportModal}
-                  className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 sm:w-auto"
+            {/* Rincian Kartu Status */}
+            <div className="space-y-3">
+              {statusItems.map(([label, value, color, desc]) => (
+                <div
+                  key={label}
+                  className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-3 transition-colors duration-200 hover:border-[#D1D5DB]"
                 >
-                  <Icon name="download" size={15} />
-                  Download Rekap
-                </button>
-              </div>
-            </div>
-
-            {/* MOBILE VIEW */}
-            <div className="divide-y divide-[#E5E7EB] md:hidden">
-              {paginatedLogs.length ? (
-                paginatedLogs.map((log) => (
-                  <article key={log.id} className="space-y-2.5 p-4">
-                    <div className="flex min-w-0 items-start gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FCEBEC] text-[#8B0F14]">
-                        <Icon name="document" size={15} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="break-words text-xs font-bold text-[#262626]">{log.document}</p>
-                        <p className="mt-0.5 text-[10px] text-[#7F8C8D]">{log.category}</p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F1F2] pt-2">
-                      <span className="text-[11px] font-semibold text-[#525252]">{log.action}</span>
-                      <StatusBadge status={log.status} />
-                    </div>
-                    <p className="text-[10px] text-[#9CA3AF]">
-                      {log.actor} · {log.date}
-                    </p>
-                  </article>
-                ))
-              ) : (
-                <EmptyState title="Aktivitas tidak ditemukan" />
-              )}
-            </div>
-
-            {/* DESKTOP TABLE VIEW */}
-            <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[760px] text-left text-xs">
-                <thead className="bg-[#F9FAFB] font-montserrat text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
-                  <tr>
-                    <th className="px-5 py-3">Dokumen</th>
-                    <th className="px-5 py-3">Aktivitas</th>
-                    <th className="px-5 py-3">Pelaksana</th>
-                    <th className="px-5 py-3">Waktu</th>
-                    <th className="px-5 py-3">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
-                  {paginatedLogs.length ? (
-                    paginatedLogs.map((log) => (
-                      <tr key={log.id} className="transition hover:bg-[#FCEBEC]/20">
-                        <td className="px-5 py-3.5">
-                          <p className="font-semibold text-[#262626]">{log.document}</p>
-                          <p className="mt-0.5 text-[10px] text-[#7F8C8D]">
-                            {log.category}
-                          </p>
-                        </td>
-                        <td className="px-5 py-3.5 text-[#525252]">{log.action}</td>
-                        <td className="px-5 py-3.5 text-[#525252]">{log.actor}</td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[10px] text-[#7F8C8D]">
-                          {log.date}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <StatusBadge status={log.status} />
-                        </td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={5}>
-                        <EmptyState title="Aktivitas tidak ditemukan" />
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* NAVIGASI PAGINASI (PAGES) */}
-            <div className="flex flex-col gap-4 border-t border-[#E5E7EB] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-              <p className="text-xs text-[#7F8C8D]">
-                Menampilkan{' '}
-                <span className="font-semibold text-[#262626]">{filteredLogs.length === 0 ? 0 : startIndex + 1}</span>{' '}
-                hingga{' '}
-                <span className="font-semibold text-[#262626]">{Math.min(startIndex + itemsPerPage, filteredLogs.length)}</span>{' '}
-                dari <span className="font-semibold text-[#262626]">{filteredLogs.length}</span> aktivitas
-              </p>
-
-              {totalPages > 1 && (
-                <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
-                  <span className="px-1 text-xs text-[#7F8C8D] sm:hidden">Halaman {currentPage} / {totalPages}</span>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Sebelumnya
-                  </button>
-
-                  {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
-                    <button
-                      key={page}
-                      type="button"
-                      onClick={() => setCurrentPage(page)}
-                      className={`hidden h-8 min-w-[32px] rounded-lg text-xs font-semibold transition sm:inline-flex sm:items-center sm:justify-center ${
-                        currentPage === page
-                          ? 'bg-[#8B0F14] text-white shadow-sm'
-                          : 'border border-[#E5E7EB] bg-white text-[#262626] hover:bg-[#F5F5F5]'
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  ))}
-
-                  <button
-                    type="button"
-                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Selanjutnya
-                  </button>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-2 text-xs font-semibold text-[#262626]">
+                      <i className={`h-2.5 w-2.5 shrink-0 rounded-full ${color}`} />
+                      {label}
+                    </span>
+                    <b className="text-xs text-[#262626]">
+                      <AnimatedNumber value={value} triggerKey={animCycle} duration={800} />{' '}
+                      <span className="font-normal text-[#7F8C8D]">
+                        ({pct(value)})
+                      </span>
+                    </b>
+                  </div>
+                  <p className="ml-4 mt-1 text-[10px] text-[#7F8C8D]">{desc}</p>
                 </div>
-              )}
+              ))}
             </div>
-          </section>
-
-          {/* Info / Disclaimer */}
-          <div className="mt-5 flex items-start gap-2 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3 text-[10px] leading-5 text-[#7F8C8D]">
-            <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-[#8B0F14]" />
-            <p>
-              Angka dan riwayat pada halaman ini merupakan data demonstrasi. Integrasi backend
-              harus menghitung rekap berdasarkan dokumen milik bidang yang sedang terhubung.
-            </p>
           </div>
         </div>
+      </section>
+
+      {/* BARIS VISUALISASI 2: DISTRIBUSI DOKUMEN PER KATEGORI */}
+      <section
+        className={`mt-4 rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-5 ${getSectionRevealClass('delay-[210ms]')}`}
+      >
+        <PanelHeader
+          title="Distribusi Dokumen per Kategori"
+          subtitle="Proporsi jumlah berkas berdasarkan kelompok kategori dokumen."
+          action={
+            <span className="w-fit shrink-0 rounded-full bg-[#FCEBEC] px-2.5 py-0.5 text-[10px] font-semibold text-[#8B0F14]">
+              {d.cats.length} Kategori
+            </span>
+          }
+        />
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {d.cats.map(([label, value], idx) => {
+            const catBarWidth = (value / maxCat) * 100;
+            return (
+              <div
+                key={`${label}-${idx}`}
+                className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B0F14]/25 hover:shadow-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate text-xs font-semibold text-[#262626]" title={label}>
+                    {label}
+                  </span>
+                  <span className="shrink-0 rounded-md bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#8B0F14] shadow-xs">
+                    <AnimatedNumber value={pctNum(value)} decimals={1} suffix="%" triggerKey={animCycle} duration={750 + idx * 60} />
+                  </span>
+                </div>
+
+                <div className="mt-2 flex items-baseline justify-between">
+                  <span className="font-montserrat text-base font-extrabold text-[#262626]">
+                    <AnimatedNumber value={value} triggerKey={animCycle} duration={700 + idx * 60} />
+                  </span>
+                  <span className="text-[10px] text-[#7F8C8D]">dokumen</span>
+                </div>
+
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E5E7EB]">
+                  <div
+                    className="h-full rounded-full bg-[#8B0F14] transition-[width] duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                    style={{
+                      width: isChartReady ? `${catBarWidth}%` : '0%',
+                      transitionDelay: `${idx * 65}ms`,
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* LOG AKTIVITAS DOKUMEN DENGAN SEARCH, REFRESH, DOWNLOAD REKAP & PAGINASI */}
+      <section
+        className={`mt-6 min-w-0 overflow-hidden rounded-xl border border-[#E5E7EB] bg-white shadow-sm ${getSectionRevealClass('delay-[260ms]')}`}
+      >
+        {/* HEADER TABEL: SEARCH, REFRESH & DOWNLOAD REKAP */}
+        <div className="flex flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-5">
+          <div className="min-w-0">
+            <h3 className="font-montserrat text-base font-bold text-[#262626]">
+              Aktivitas Dokumen Terbaru
+            </h3>
+            <p className="mt-0.5 text-xs text-[#7F8C8D]">
+              Jejak aktivitas dokumen pada rentang {PERIOD_LABELS[period]}.
+            </p>
+          </div>
+
+          <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center lg:w-auto">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <div className="min-w-0 flex-1 sm:w-64 sm:flex-initial">
+                <SearchField
+                  value={searchQuery}
+                  onChange={setSearchQuery}
+                  placeholder="Cari aktivitas..."
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleRefreshLogs}
+                disabled={isRefreshing}
+                title="Refresh Statistik & Log Aktivitas"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#7F8C8D] shadow-sm transition duration-200 hover:bg-[#F5F5F5] hover:text-[#262626] active:scale-95 disabled:opacity-50"
+              >
+                <svg
+                  className={`h-4 w-4 ${isRefreshing ? 'animate-spin text-[#8B0F14]' : ''}`}
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleOpenExportModal}
+              className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition duration-200 hover:bg-[#6B0A0F] active:scale-95 sm:w-auto"
+            >
+              <Icon name="download" size={15} />
+              Download Rekap
+            </button>
+          </div>
+        </div>
+
+        {/* MOBILE VIEW */}
+        <div className="divide-y divide-[#E5E7EB] md:hidden">
+          {paginatedLogs.length ? (
+            paginatedLogs.map((log) => (
+              <article key={log.id} className="space-y-2.5 p-4 transition-colors duration-150 hover:bg-[#FCEBEC]/15">
+                <div className="flex min-w-0 items-start gap-3">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FCEBEC] text-[#8B0F14]">
+                    <Icon name="document" size={15} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-xs font-bold text-[#262626]">{log.document}</p>
+                    <p className="mt-0.5 text-[10px] text-[#7F8C8D]">{log.category}</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0F1F2] pt-2">
+                  <span className="text-[11px] font-semibold text-[#525252]">{log.action}</span>
+                  <StatusBadge status={log.status} />
+                </div>
+                <p className="break-words text-[10px] text-[#9CA3AF]">
+                  {log.actor} · {log.date}
+                </p>
+              </article>
+            ))
+          ) : (
+            <EmptyState title="Aktivitas tidak ditemukan" />
+          )}
+        </div>
+
+        {/* DESKTOP TABLE VIEW */}
+        <div className="hidden overflow-x-auto md:block">
+          <table className="w-full min-w-[760px] text-left text-xs">
+            <thead className="bg-[#F9FAFB] font-montserrat text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
+              <tr>
+                <th className="px-5 py-3">Dokumen</th>
+                <th className="px-5 py-3">Aktivitas</th>
+                <th className="px-5 py-3">Pelaksana</th>
+                <th className="px-5 py-3">Waktu</th>
+                <th className="px-5 py-3">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#E5E7EB]">
+              {paginatedLogs.length ? (
+                paginatedLogs.map((log) => (
+                  <tr key={log.id} className="transition-colors duration-150 hover:bg-[#FCEBEC]/20">
+                    <td className="px-5 py-3.5">
+                      <p className="font-semibold text-[#262626]">{log.document}</p>
+                      <p className="mt-0.5 text-[10px] text-[#7F8C8D]">
+                        {log.category}
+                      </p>
+                    </td>
+                    <td className="px-5 py-3.5 text-[#525252]">{log.action}</td>
+                    <td className="px-5 py-3.5 text-[#525252]">{log.actor}</td>
+                    <td className="whitespace-nowrap px-5 py-3.5 text-[10px] text-[#7F8C8D]">
+                      {log.date}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <StatusBadge status={log.status} />
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={5}>
+                    <EmptyState title="Aktivitas tidak ditemukan" />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* NAVIGASI PAGINASI (PAGES) */}
+        <div className="flex flex-col gap-3 border-t border-[#E5E7EB] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <p className="text-center text-xs text-[#7F8C8D] sm:text-left">
+            Menampilkan{' '}
+            <span className="font-semibold text-[#262626]">{filteredLogs.length === 0 ? 0 : startIndex + 1}</span>{' '}
+            hingga{' '}
+            <span className="font-semibold text-[#262626]">{Math.min(startIndex + itemsPerPage, filteredLogs.length)}</span>{' '}
+            dari <span className="font-semibold text-[#262626]">{filteredLogs.length}</span> aktivitas
+          </p>
+
+          {totalPages > 1 && (
+            <div className="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                disabled={currentPage === 1}
+                className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition duration-150 hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Sebelumnya
+              </button>
+
+              <span className="px-1 text-xs font-medium text-[#7F8C8D] sm:hidden">
+                Halaman {currentPage} / {totalPages}
+              </span>
+
+              {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
+                <button
+                  key={page}
+                  type="button"
+                  onClick={() => setCurrentPage(page)}
+                  className={`hidden h-8 min-w-[32px] rounded-lg text-xs font-semibold transition duration-150 sm:inline-flex sm:items-center sm:justify-center ${
+                    currentPage === page
+                      ? 'bg-[#8B0F14] text-white shadow-sm'
+                      : 'border border-[#E5E7EB] bg-white text-[#262626] hover:bg-[#F5F5F5]'
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                disabled={currentPage === totalPages}
+                className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition duration-150 hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Selanjutnya
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Info / Disclaimer */}
+      <div className={`mt-5 flex items-start gap-2 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3 text-[10px] leading-5 text-[#7F8C8D] ${getSectionRevealClass('delay-[300ms]')}`}>
+        <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-[#8B0F14]" />
+        <p>
+          Angka dan riwayat pada halaman ini merupakan data demonstrasi. Integrasi backend
+          harus menghitung rekap berdasarkan dokumen milik bidang yang sedang terhubung.
+        </p>
       </div>
     </AdminLayout>
   );

@@ -4,6 +4,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
 import { PageHeader } from '@/Components/SuperadminUI';
 import CreateEditModal from './CreateEdit';
+import StatCard, { StatCardGrid } from '@/Components/StatCard';
 
 function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max-w-md', children }) {
     const [shouldRender, setShouldRender] = useState(false);
@@ -214,47 +215,6 @@ function StatIcon({ type }) {
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
             <circle cx="12" cy="7" r="4" />
         </svg>
-    );
-}
-
-function StatCard({ label, value, detail, icon, tone = 'maroon' }) {
-    const tones = {
-        maroon: {
-            value: 'text-[#262626]',
-            iconBg: 'bg-[#FCEBEC]',
-            iconText: 'text-[#8B0F14]',
-        },
-        amber: {
-            value: 'text-[#A66A00]',
-            iconBg: 'bg-[#FFF4D6]',
-            iconText: 'text-[#A66A00]',
-        },
-        neutral: {
-            value: 'text-[#262626]',
-            iconBg: 'bg-[#F3F4F6]',
-            iconText: 'text-[#525252]',
-        },
-    };
-
-    const toneStyle = tones[tone] || tones.maroon;
-
-    return (
-        <div className="group relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-6">
-            <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">{label}</p>
-                    <h3 className={`mt-2 font-montserrat text-2xl font-extrabold sm:text-3xl ${toneStyle.value}`}>
-                        {value}
-                    </h3>
-                </div>
-                <div className={`shrink-0 rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 sm:p-3 ${toneStyle.iconBg} ${toneStyle.iconText}`}>
-                    <StatIcon type={icon} />
-                </div>
-            </div>
-            <p className="mt-3 border-t border-[#E5E7EB] pt-3 text-[11px] text-[#7F8C8D] sm:mt-4 sm:text-xs">
-                {detail}
-            </p>
-        </div>
     );
 }
 
@@ -611,31 +571,30 @@ export default function UsersIndex({
             {/* AREA KONTEN UTAMA */}
             <div className={glideTransitionClass}>
                 {/* STATISTIC CARDS */}
-                <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+                <StatCardGrid variant="dashboard" className="mt-6 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                     <StatCard
                         label="Total Pengguna"
-                        value={totalUsersCount.toLocaleString('id-ID')}
+                        value={totalUsersCount}
                         detail="Seluruh akun terdaftar"
-                        icon="users"
+                        icon={<StatIcon type="users" />}
                         tone="maroon"
                     />
                     <StatCard
                         label="User Admin"
-                        value={adminCount.toLocaleString('id-ID')}
+                        value={adminCount}
                         detail="Hak akses pengelola bidang"
-                        icon="admin"
+                        icon={<StatIcon type="admin" />}
                         tone="neutral"
                     />
-                    <div className="col-span-2 lg:col-span-1">
-                        <StatCard
-                            label="User Pegawai"
-                            value={employeeCount.toLocaleString('id-ID')}
-                            detail="Pengguna operasional bidang"
-                            icon="employee"
-                            tone="neutral"
-                        />
-                    </div>
-                </section>
+                    <StatCard
+                        className="col-span-2 lg:col-span-1"
+                        label="User Pegawai"
+                        value={employeeCount}
+                        detail="Pengguna operasional bidang"
+                        icon={<StatIcon type="employee" />}
+                        tone="neutral"
+                    />
+                </StatCardGrid>
 
                 {/* CARD MANAJEMEN TABEL */}
                 <section className="mt-8 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-shadow duration-200 hover:shadow-md">

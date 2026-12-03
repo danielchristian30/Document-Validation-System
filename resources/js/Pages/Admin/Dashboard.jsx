@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Head } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { PageHeader } from '@/Components/AdminUI';
+import StatCard from '@/Components/StatCard';
 
 function formatDateTime(isoString) {
     if (!isoString) return '-';
@@ -169,61 +170,6 @@ function PanelHeader({ title, subtitle, action }) {
     );
 }
 
-function StatCard({
-    label,
-    value,
-    detail,
-    icon,
-    tone = 'maroon',
-}) {
-    const tones = {
-        maroon: {
-            value: 'text-[#262626]',
-            iconBg: 'bg-[#FCEBEC]',
-            iconText: 'text-[#8B0F14]',
-        },
-        green: {
-            value: 'text-[#1E8E3E]',
-            iconBg: 'bg-[#E6F4EA]',
-            iconText: 'text-[#1E8E3E]',
-        },
-        red: {
-            value: 'text-[#D92020]',
-            iconBg: 'bg-[#FCEBEC]',
-            iconText: 'text-[#D92020]',
-        },
-    };
-
-    const toneStyle = tones[tone] || tones.maroon;
-
-    return (
-        <div className="group relative min-w-0 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-6">
-            <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">
-                        {label}
-                    </p>
-
-                    <h3 className={`mt-2 font-montserrat text-2xl font-extrabold sm:text-3xl ${toneStyle.value}`}>
-                        {value}
-                    </h3>
-                </div>
-
-                <div className={`shrink-0 rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 sm:p-3 ${toneStyle.iconBg} ${toneStyle.iconText}`}>
-                    <Icon
-                        name={icon}
-                        className="h-5 w-5 sm:h-6 sm:w-6"
-                    />
-                </div>
-            </div>
-
-            <p className="mt-3 border-t border-[#E5E7EB] pt-3 text-[11px] text-[#7F8C8D] sm:mt-4 sm:text-xs">
-                {detail}
-            </p>
-        </div>
-    );
-}
-
 function StatusBadge({ status }) {
     const styles = {
         signed: 'bg-[#E6F4EA] text-[#1E8E3E]',
@@ -341,27 +287,33 @@ export default function AdminDashboard({
                     {/* Statistik khusus bidang */}
                     <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                         <StatCard
+                            index={0}
+                            variant="dashboard"
                             label="Total Dokumen"
                             value={total}
                             detail={`Seluruh dokumen pada bidang ${bidang}`}
-                            icon="document"
+                            icon={<Icon name="document" className="h-5 w-5 sm:h-6 sm:w-6" />}
                             tone="maroon"
                         />
 
                         <StatCard
+                            index={1}
+                            variant="dashboard"
                             label="Dokumen Valid"
                             value={valid}
                             detail="Sudah ditandatangani"
-                            icon="check"
+                            icon={<Icon name="check" className="h-5 w-5 sm:h-6 sm:w-6" />}
                             tone="green"
                         />
 
                         <div className="col-span-2 lg:col-span-1">
                             <StatCard
+                                index={2}
+                                variant="dashboard"
                                 label="Dokumen Dicabut"
                                 value={revoked}
                                 detail="Tidak lagi berlaku"
-                                icon="shield"
+                                icon={<Icon name="shield" className="h-5 w-5 sm:h-6 sm:w-6" />}
                                 tone="red"
                             />
                         </div>

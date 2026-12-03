@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { PageHeader } from '@/Components/AdminUI';
+import StatCard from '@/Components/StatCard';
 
 const NAV_DIRECTION_KEY = 'sivalden_doc_mgmt_nav_dir';
 
@@ -250,26 +251,6 @@ function StatIcon({ type }) {
     );
 }
 
-function StatCard({ label, value, detail, icon, tone = 'maroon' }) {
-    const iconTone = {
-        maroon: 'bg-[#FCEBEC] text-[#8B0F14]',
-        green: 'bg-[#EAF6EE] text-[#1E8E3E]',
-        red: 'bg-[#FDECEC] text-[#D92020]',
-    };
-
-    return (
-        <div className="group relative overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">{label}</p>
-                <span className={`rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 ${iconTone[tone]}`}>
-                    <StatIcon type={icon} />
-                </span>
-            </div>
-            <p className="mt-2 font-montserrat text-2xl font-extrabold text-[#262626] sm:mt-3 sm:text-3xl">{value}</p>
-            <p className="mt-1 text-xs text-[#7F8C8D]">{detail}</p>
-        </div>
-    );
-}
 
 function ActionButton({ document, isOpen = false, onClick }) {
     return (
@@ -321,13 +302,17 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
     const [revokeReason, setRevokeReason] = useState('');
     const [revokeError, setRevokeError] = useState('');
     const [processing, setProcessing] = useState(false);
+    const [copiedField, setCopiedField] = useState(null);
+    const copyTimerRef = useRef(null);
 
     useEffect(() => {
         setMounted(true);
 
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
             setIsEntered(true);
-            return;
+            return () => {
+                window.clearTimeout(copyTimerRef.current);
+            };
         }
 
         let frameId1 = 0;
@@ -344,6 +329,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
             window.cancelAnimationFrame(frameId2);
             window.cancelAnimationFrame(tabFrameRef.current.frame1);
             window.cancelAnimationFrame(tabFrameRef.current.frame2);
+            window.clearTimeout(copyTimerRef.current);
         };
     }, []);
 
@@ -475,8 +461,40 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
         [documents, activeDropdown]
     );
 
+    const detailDocument = useMemo(() => {
+        if (!selectedDocument) return null;
+        return documents.find((doc) => doc.id === selectedDocument.id) || selectedDocument;
+    }, [documents, selectedDocument]);
+
+    const detailHash = String(detailDocument?.hash ?? detailDocument?.file_hash ?? '').trim();
+    const detailSignature = String(detailDocument?.signature ?? detailDocument?.file_signature ?? '').trim();
+
+    const closeDetailModal = () => {
+        setShowDetailModal(false);
+        setCopiedField(null);
+        window.clearTimeout(copyTimerRef.current);
+    };
+
+    const handleCopyCryptoValue = async (field, value) => {
+        const normalized = String(value ?? '').trim();
+        if (!normalized || typeof navigator === 'undefined' || !navigator.clipboard) return;
+
+        try {
+            await navigator.clipboard.writeText(normalized);
+            setCopiedField(field);
+            window.clearTimeout(copyTimerRef.current);
+            copyTimerRef.current = window.setTimeout(() => {
+                setCopiedField((current) => (current === field ? null : current));
+            }, 2000);
+        } catch {
+            // Abaikan jika izin clipboard dibatasi browser
+        }
+    };
+
     const openDetailModal = (document) => {
         setSelectedDocument(document);
+        setCopiedField(null);
+        window.clearTimeout(copyTimerRef.current);
         setShowDetailModal(true);
         closeDropdown();
     };
@@ -653,24 +671,27 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                     {/* STATISTIC CARDS */}
                     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                         <StatCard
+                            index={0}
                             label="Total Dokumen"
                             value={documents.length}
                             detail={`Tercatat pada ${bidang}`}
-                            icon="document"
+                            icon={<StatIcon type="document" />}
                         />
                         <StatCard
+                            index={1}
                             label="Dokumen Valid"
                             value={validDocuments.length}
                             detail="Tanda tangan aktif & terverifikasi"
-                            icon="check"
+                            icon={<StatIcon type="check" />}
                             tone="green"
                         />
                         <div className="col-span-2 lg:col-span-1">
                             <StatCard
+                                index={2}
                                 label="Dokumen Dicabut"
                                 value={revokedDocuments.length}
                                 detail="Validitas tanda tangan dibatalkan"
-                                icon="revoked"
+                                icon={<StatIcon type="revoked" />}
                                 tone="red"
                             />
                         </div>
@@ -1014,11 +1035,11 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
 
             {/* MODAL DETAIL DOKUMEN */}
             <AnimatedModal
-                isOpen={showDetailModal && Boolean(selectedDocument)}
+                isOpen={showDetailModal && Boolean(detailDocument)}
                 maxWidthClass="max-w-xl"
-                onClose={() => setShowDetailModal(false)}
+                onClose={closeDetailModal}
             >
-                {selectedDocument && (
+                {detailDocument && (
                     <>
                         {/* HEADER MODAL */}
                         <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-4">
@@ -1028,10 +1049,10 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                                 </div>
                                 <div className="min-w-0">
                                     <p className="font-mono text-xs font-semibold text-[#8B0F14]">
-                                        {selectedDocument.document_number}
+                                        {detailDocument.document_number}
                                     </p>
                                     <h3 className="break-words font-montserrat text-base font-bold text-[#262626]">
-                                        {selectedDocument.title}
+                                        {detailDocument.title}
                                     </h3>
                                 </div>
                             </div>
@@ -1039,7 +1060,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                             <button
                                 type="button"
                                 aria-label="Tutup detail"
-                                onClick={() => setShowDetailModal(false)}
+                                onClick={closeDetailModal}
                                 className="rounded-lg p-1.5 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626]"
                             >
                                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1052,11 +1073,11 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                         <div className="mt-5 space-y-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-xs">
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Nomor Dokumen</span>
-                                <span className="font-mono font-semibold text-[#262626]">{selectedDocument.document_number}</span>
+                                <span className="font-mono font-semibold text-[#262626]">{detailDocument.document_number}</span>
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Kategori</span>
-                                <span className="font-semibold uppercase text-[#262626]">{selectedDocument.category_name}</span>
+                                <span className="font-semibold uppercase text-[#262626]">{detailDocument.category_name}</span>
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Bidang</span>
@@ -1064,17 +1085,17 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Penandatangan</span>
-                                <span className="font-semibold text-[#262626]">{selectedDocument.signer_name}</span>
+                                <span className="font-semibold text-[#262626]">{detailDocument.signer_name}</span>
                             </div>
                             <div className="flex flex-col gap-1 border-b border-[#E5E7EB] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Waktu Ditandatangani</span>
                                 <span className="font-mono text-[#262626]">
-                                    {selectedDocument.signed_at ? new Date(selectedDocument.signed_at).toLocaleString('id-ID') : '-'}
+                                    {detailDocument.signed_at ? new Date(detailDocument.signed_at).toLocaleString('id-ID') : '-'}
                                 </span>
                             </div>
                             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                                 <span className="text-[#7F8C8D]">Status Validitas</span>
-                                <DocumentValidityStatus isRevoked={selectedDocument.is_revoked} />
+                                <DocumentValidityStatus isRevoked={detailDocument.is_revoked} />
                             </div>
                         </div>
 
@@ -1085,26 +1106,48 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                             </p>
 
                             <div>
-                                <label className="block text-[11px] font-semibold text-[#525252]">
-                                    Nilai Hash
-                                </label>
+                                <div className="flex items-center justify-between gap-2">
+                                    <label className="block text-[11px] font-semibold text-[#525252]">
+                                        Nilai Hash (SHA-256)
+                                    </label>
+                                    {detailHash && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleCopyCryptoValue('hash', detailHash)}
+                                            className="inline-flex items-center gap-1 rounded-md border border-[#E5E7EB] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#525252] transition hover:border-[#8B0F14]/30 hover:text-[#8B0F14] active:scale-95"
+                                        >
+                                            {copiedField === 'hash' ? 'Tersalin' : 'Salin'}
+                                        </button>
+                                    )}
+                                </div>
                                 <div className="mt-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 font-mono text-[11px] leading-relaxed text-[#262626] break-all select-all">
-                                    {selectedDocument.hash || '-'}
+                                    {detailHash || '-'}
                                 </div>
                             </div>
 
                             <div>
-                                <label className="block text-[11px] font-semibold text-[#525252]">
-                                    Nilai Signature
-                                </label>
+                                <div className="flex items-center justify-between gap-2">
+                                    <label className="block text-[11px] font-semibold text-[#525252]">
+                                        Nilai Signature (EdDSA)
+                                    </label>
+                                    {detailSignature && (
+                                        <button
+                                            type="button"
+                                            onClick={() => handleCopyCryptoValue('signature', detailSignature)}
+                                            className="inline-flex items-center gap-1 rounded-md border border-[#E5E7EB] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#525252] transition hover:border-[#8B0F14]/30 hover:text-[#8B0F14] active:scale-95"
+                                        >
+                                            {copiedField === 'signature' ? 'Tersalin' : 'Salin'}
+                                        </button>
+                                    )}
+                                </div>
                                 <div className="mt-1.5 max-h-28 overflow-y-auto rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 font-mono text-[11px] leading-relaxed text-[#262626] break-all select-all">
-                                    {selectedDocument.signature || '-'}
+                                    {detailSignature || '-'}
                                 </div>
                             </div>
                         </div>
 
                         {/* BLOK 3: FORM INFORMASI PENCABUTAN (MUNCUL JIKA DOKUMEN SUDAH DICABUT) */}
-                        {selectedDocument.is_revoked && (
+                        {detailDocument.is_revoked && (
                             <div className="mt-4 space-y-3.5 rounded-xl border border-[#D92020]/25 bg-[#FDECEC]/40 p-4 text-xs">
                                 <div className="flex items-center gap-2 border-b border-[#D92020]/15 pb-2.5">
                                     <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#D92020]/10 text-[#D92020]">
@@ -1121,8 +1164,8 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                                             Waktu Dicabut (revoked_at)
                                         </label>
                                         <div className="mt-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 font-mono text-[11px] font-semibold text-[#D92020]">
-                                            {selectedDocument.revoked_at
-                                                ? new Date(selectedDocument.revoked_at).toLocaleString('id-ID')
+                                            {detailDocument.revoked_at
+                                                ? new Date(detailDocument.revoked_at).toLocaleString('id-ID')
                                                 : '-'}
                                         </div>
                                     </div>
@@ -1132,7 +1175,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                                             Dicabut Oleh (revoked_by)
                                         </label>
                                         <div className="mt-1.5 rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#262626]">
-                                            {selectedDocument.revoked_by || '-'}
+                                            {detailDocument.revoked_by || '-'}
                                         </div>
                                     </div>
                                 </div>
@@ -1142,7 +1185,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                                         Alasan Pencabutan (revoked_reason)
                                     </label>
                                     <div className="mt-1.5 min-h-[68px] rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs leading-5 text-[#262626] break-words">
-                                        {selectedDocument.revoked_reason || '-'}
+                                        {detailDocument.revoked_reason || '-'}
                                     </div>
                                 </div>
                             </div>
@@ -1152,7 +1195,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                         <div className="mt-5 flex justify-end border-t border-[#E5E7EB] pt-4">
                             <button
                                 type="button"
-                                onClick={() => setShowDetailModal(false)}
+                                onClick={closeDetailModal}
                                 className="w-full rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#6B0A0F] sm:w-auto"
                             >
                                 Tutup

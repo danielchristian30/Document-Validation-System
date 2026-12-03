@@ -4,6 +4,7 @@ import { Head, router } from '@inertiajs/react';
 import ExcelJS from 'exceljs';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
 import { PageHeader } from '@/Components/SuperadminUI';
+import StatCard, { StatCardGrid } from '@/Components/StatCard';
 
 const LOGS_URL = '/superadmin/system-logs';
 
@@ -330,52 +331,6 @@ function SummaryIcon({ type }) {
             <path d="M4 5h16v14H4z" />
             <path d="M8 9h8M8 13h8M8 17h4" />
         </svg>
-    );
-}
-
-function StatCard({ label, value, detail, icon, tone = 'maroon' }) {
-    const tones = {
-        maroon: {
-            value: 'text-[#262626]',
-            iconBg: 'bg-[#FCEBEC]',
-            iconText: 'text-[#8B0F14]',
-        },
-        amber: {
-            value: 'text-[#A66A00]',
-            iconBg: 'bg-[#FFF4D6]',
-            iconText: 'text-[#A66A00]',
-        },
-        green: {
-            value: 'text-[#1E8E3E]',
-            iconBg: 'bg-[#E6F4EA]',
-            iconText: 'text-[#1E8E3E]',
-        },
-        red: {
-            value: 'text-[#D92020]',
-            iconBg: 'bg-[#FCEBEC]',
-            iconText: 'text-[#D92020]',
-        },
-    };
-
-    const toneStyle = tones[tone] || tones.maroon;
-
-    return (
-        <div className="group relative flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-6">
-            <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">{label}</p>
-                    <h3 className={`mt-2 font-montserrat text-2xl font-extrabold sm:text-3xl ${toneStyle.value}`}>
-                        {value}
-                    </h3>
-                </div>
-                <div className={`shrink-0 rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 sm:p-3 ${toneStyle.iconBg} ${toneStyle.iconText}`}>
-                    <SummaryIcon type={icon} />
-                </div>
-            </div>
-            <p className="mt-3 border-t border-[#E5E7EB] pt-3 text-[11px] text-[#7F8C8D] sm:mt-4 sm:text-xs">
-                {detail}
-            </p>
-        </div>
     );
 }
 
@@ -1856,36 +1811,36 @@ export default function SystemLogsIndex({
 
                 <div className={glideTransitionClass}>
                     {/* Summary cards */}
-                    <section className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                    <StatCardGrid variant="dashboard" className="mt-6 grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                         <StatCard
                             label="Total Log Tersedia"
-                            value={formatNumber(stats?.total)}
+                            value={Number(stats?.total ?? 0)}
                             detail="Seluruh riwayat aktivitas"
-                            icon="total"
+                            icon={<SummaryIcon type="total" />}
                             tone="maroon"
                         />
                         <StatCard
                             label="Aktivitas Hari Ini"
-                            value={formatNumber(stats?.today)}
+                            value={Number(stats?.today ?? 0)}
                             detail="Berdasarkan waktu hari ini"
-                            icon="today"
+                            icon={<SummaryIcon type="today" />}
                             tone="amber"
                         />
                         <StatCard
                             label="Aktivitas Admin"
-                            value={formatNumber(stats?.admin)}
+                            value={Number(stats?.admin ?? 0)}
                             detail="Catatan oleh role Admin"
-                            icon="admin"
+                            icon={<SummaryIcon type="admin" />}
                             tone="green"
                         />
                         <StatCard
                             label="Aktivitas Pegawai"
-                            value={formatNumber(stats?.employee)}
+                            value={Number(stats?.employee ?? 0)}
                             detail="Catatan oleh role Pegawai"
-                            icon="employee"
+                            icon={<SummaryIcon type="employee" />}
                             tone="maroon"
                         />
-                    </section>
+                    </StatCardGrid>
 
                     {/* Log table */}
                     <section className="mt-8 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-shadow duration-200 hover:shadow-md">

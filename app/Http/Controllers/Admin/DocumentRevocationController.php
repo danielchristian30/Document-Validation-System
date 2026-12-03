@@ -55,6 +55,8 @@ class DocumentRevocationController extends Controller
                 /** @var Document $document */
                 $isRevoked = $document->status === 'revoked';
                 $signedTimestamp = $document->signed_at ?? $document->updated_at ?? $document->created_at;
+                $hash = is_string($document->file_hash) ? trim($document->file_hash) : '';
+                $signature = is_string($document->file_signature) ? trim($document->file_signature) : '';
 
                 return [
                     'id' => $document->id,
@@ -64,6 +66,8 @@ class DocumentRevocationController extends Controller
                     'category_name' => $document->category?->name ?? 'Tanpa Kategori',
                     'signer_name' => $document->uploader?->name ?? '-',
                     'signed_at' => $signedTimestamp?->toIso8601String(),
+                    'hash' => $hash !== '' ? $hash : null,
+                    'signature' => $signature !== '' ? $signature : null,
                     'is_revoked' => $isRevoked,
                     'revoked_at' => $isRevoked ? $document->revoked_at?->toIso8601String() : null,
                     'revoked_by' => $isRevoked ? ($document->revoker?->name ?? 'Admin Bidang') : null,

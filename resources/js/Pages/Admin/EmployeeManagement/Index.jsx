@@ -4,6 +4,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Icon, PageHeader } from '@/Components/AdminUI';
 import CreateEditModal from './CreateEdit';
+import StatCard from '@/Components/StatCard';
 
 const isEmployeeActive = (employee) =>
     employee?.is_active === 1 || employee?.is_active === true;
@@ -252,27 +253,6 @@ function EmployeeStatus({ isActive }) {
             />
             {active ? 'Aktif' : 'Nonaktif'}
         </span>
-    );
-}
-
-function StatCard({ label, value, detail, icon, tone = 'maroon' }) {
-    const iconTone = {
-        maroon: 'bg-[#FCEBEC] text-[#8B0F14]',
-        green: 'bg-[#EAF6EE] text-[#1E8E3E]',
-        red: 'bg-[#FDECEC] text-[#D92020]',
-    };
-
-    return (
-        <div className="group relative overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-md sm:p-5">
-            <div className="flex items-start justify-between gap-3">
-                <p className="text-xs font-bold uppercase tracking-wider text-[#7F8C8D]">{label}</p>
-                <span className={`rounded-xl p-2.5 transition-transform duration-200 group-hover:scale-110 ${iconTone[tone]}`}>
-                    <Icon name={icon} size={19} />
-                </span>
-            </div>
-            <p className="mt-2 font-montserrat text-2xl font-extrabold text-[#262626] sm:mt-3 sm:text-3xl">{value}</p>
-            <p className="mt-1 text-xs text-[#7F8C8D]">{detail}</p>
-        </div>
     );
 }
 
@@ -615,24 +595,27 @@ export default function EmployeesIndex({
                     {/* STATISTIC CARDS */}
                     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                         <StatCard
+                            index={0}
                             label="Total Pegawai"
                             value={employees.length}
                             detail={`Terdaftar pada ${bidang}`}
-                            icon="users"
+                            icon={<Icon name="users" size={19} />}
                         />
                         <StatCard
+                            index={1}
                             label="Pegawai Aktif"
                             value={activeEmployees.length}
                             detail="Dapat mengakses sistem"
-                            icon="check"
+                            icon={<Icon name="check" size={19} />}
                             tone="green"
                         />
                         <div className="col-span-2 lg:col-span-1">
                             <StatCard
+                                index={2}
                                 label="Pegawai Nonaktif"
                                 value={inactiveEmployees.length}
                                 detail="Akses sedang dinonaktifkan"
-                                icon="user-x"
+                                icon={<Icon name="user-x" size={19} />}
                                 tone="red"
                             />
                         </div>
