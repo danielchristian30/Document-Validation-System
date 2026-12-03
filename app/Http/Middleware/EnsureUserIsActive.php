@@ -42,7 +42,7 @@ class EnsureUserIsActive
             // Kembali ke halaman login dengan pesan error
             return redirect()->route('login')->with(
                 'error',
-                'Akun Anda telah dinonaktifkan. Silakan menghubungi Superadmin.'
+                'Akses ditolak.'
             );
         }
         

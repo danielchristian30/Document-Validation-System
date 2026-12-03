@@ -2,41 +2,26 @@
 
 namespace App\Http\Middleware;
 
-use Closure;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
 use App\Support\AuditLogger;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
 
 class EnsureAuthorizedSuperadmin
 {
-    /**
-     * Handle an incoming request.
-     *
-     * @param  Closure(Request): (Response)  $next
-     */
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
 
-        // Cek Superadmin berdasarkan whitelist email
         if ($user && $user->role === 'superadmin') {
-            $whitelist = config('access.superadmin_emails', []);
 
-            $authorized = is_array($whitelist) && in_array(
-                strtolower(trim($user->email)),
-                array_map(
-                    fn ($email) => strtolower(trim($email)),
-                    $whitelist
-                ),
-                true
-            );
+            // Periksa whitelist menggunakan method terpusat pada User.
+            if (! $user->isAuthorizedSuperadmin()) {
 
-            // Hapus Session Login
-            if (!$authorized) {
-                 AuditLogger::log(
+                AuditLogger::log(
                     logName: 'security',
-                    description: 'Superadmin ditolak karena tidak terdaftar dalam whitelist.',
+                    description: "Percobaan akses oleh '{$user->name}' ditolak. Superadmin tidak terdaftar dalam whitelist.",
                     event: 'unauthorized_superadmin',
                     customProperties: [
                         'user_id' => $user->id,
@@ -45,30 +30,17 @@ class EnsureAuthorizedSuperadmin
                         'role' => $user->role,
                     ]
                 );
-            
-                Auth::logout();
+
+                Auth::guard('web')->logout();
 
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
                 abort(
-                    403,
-                    'Akses ditolak: Akun superadmin tidak terdaftar dalam whitelist.'
+                    403, 
+                    'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
                 );
-                
-                // abort_unless(
-                //     $authorized,
-                //     403,
-                //     'Akses ditolak: Akun superadmin tidak terdaftar dalam whitelist.'
-                // );
-
-                return redirect()->route('login');
             }
-
-            // return redirect()->route('login')->with(
-            //     'error',
-            //     'Akun Anda telah dinonaktifkan. Silakan menghubungi Superadmin.'
-            // );
         }
 
         return $next($request);

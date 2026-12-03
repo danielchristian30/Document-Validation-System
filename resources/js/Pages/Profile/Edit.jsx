@@ -1,53 +1,101 @@
+import { useEffect, useState } from 'react';
 import { Head, usePage } from '@inertiajs/react';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
 import AdminLayout from '@/Layouts/AdminLayout';
 import EmployeeLayout from '@/Layouts/EmployeeLayout';
+import { PageHeader as SuperadminPageHeader } from '@/Components/SuperadminUI';
+import { PageHeader as AdminPageHeader } from '@/Components/AdminUI';
 import DeleteUserForm from './Partials/DeleteUserForm';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
 
 export default function Edit({ mustVerifyEmail, status }) {
     const { auth } = usePage().props;
-    const isSuperAdmin = auth?.user?.role === 'superadmin';
+    const role = auth?.user?.role;
+    const isSuperAdmin = role === 'superadmin';
+    const isAdmin = role === 'admin';
+
+    const [isEntered, setIsEntered] = useState(false);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            setIsEntered(true);
+            return undefined;
+        }
+
+        let frameId1 = 0;
+        let frameId2 = 0;
+
+        frameId1 = window.requestAnimationFrame(() => {
+            frameId2 = window.requestAnimationFrame(() => {
+                setIsEntered(true);
+            });
+        });
+
+        return () => {
+            window.cancelAnimationFrame(frameId1);
+            window.cancelAnimationFrame(frameId2);
+        };
+    }, []);
+
+    const glideTransitionClass = `transform-gpu transition-[transform,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+        isEntered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2.5'
+    }`;
+
+    const roleLabel = isSuperAdmin
+        ? 'Superadmin'
+        : isAdmin
+          ? 'Admin'
+          : 'Pegawai';
+
+    const HeaderComponent = isAdmin ? AdminPageHeader : SuperadminPageHeader;
 
     return (
         <>
-            <Head title="Edit Profil - SIVALDEN" />
+            <Head title="Edit Profil" />
 
-            <div className="mb-8">
-                <span className="rounded-full bg-[#FCEBEC] px-3.5 py-1 text-xs font-semibold text-[#8B0F14]">
-                    Pengaturan Akun
-                </span>
-                <h1 className="mt-2 font-montserrat text-2xl font-extrabold text-[#262626] sm:text-3xl">
-                    Edit Profil Pengguna
-                </h1>
-                <p className="mt-1 text-sm text-[#7F8C8D]">
-                    Perbarui informasi personal, alamat email, dan keamanan kata sandi akun kamu.
-                </p>
-            </div>
-
-            <div className="space-y-6">
-                {/* Form Informasi Profil (Name & Email) */}
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-6 shadow-sm sm:p-8">
-                    <UpdateProfileInformationForm
-                        mustVerifyEmail={mustVerifyEmail}
-                        status={status}
-                        isSuperAdmin={isSuperAdmin}
-                        className="max-w-xl"
+            <div className="w-full min-w-0">
+                <div className={glideTransitionClass}>
+                    <HeaderComponent
+                        {...(!isSuperAdmin && !isAdmin ? { eyebrow: 'Ruang Kerja Pegawai' } : {})}
+                        title="Edit Profil Pengguna"
+                        description="Perbarui informasi personal, alamat email, dan keamanan kata sandi akun Anda."
+                        action={
+                            <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[#8B0F14]/15 bg-[#FCEBEC] px-3.5 py-1.5 text-xs font-semibold text-[#8B0F14]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#8B0F14]" />
+                                Role: {roleLabel}
+                            </span>
+                        }
                     />
                 </div>
 
-                {/* Form Ubah Password (Semua Role Bisa) */}
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-6 shadow-sm sm:p-8">
-                    <UpdatePasswordForm className="max-w-xl" />
-                </div>
+                <div className={glideTransitionClass}>
+                    <div className="mt-6 grid grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-2">
+                        {/* Form Informasi Profil */}
+                        <div className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+                            <UpdateProfileInformationForm
+                                mustVerifyEmail={mustVerifyEmail}
+                                status={status}
+                                isSuperAdmin={isSuperAdmin}
+                                className="w-full"
+                            />
+                        </div>
 
-                {/* Form Hapus Akun (Hanya Dimunculkan untuk Admin & Pegawai) */}
-                {!isSuperAdmin && (
-                    <div className="rounded-xl border border-[#D92020]/20 bg-white p-6 shadow-sm sm:p-8">
-                        <DeleteUserForm className="max-w-xl" />
+                        {/* Form Ubah Password */}
+                        <div className="min-w-0 rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+                            <UpdatePasswordForm className="w-full" />
+                        </div>
                     </div>
-                )}
+
+                    {/* Form Hapus Akun (Hanya untuk Admin & Pegawai) */}
+                    {!isSuperAdmin && (
+                        <div className="mt-5 min-w-0 rounded-2xl border border-[#D92020]/25 bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:mt-6 sm:p-6">
+                            <DeleteUserForm className="w-full" />
+                        </div>
+                    )}
+                </div>
             </div>
         </>
     );

@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Spatie\Activitylog\Models\Activity;
+use Illuminate\Support\Str;
 
 class DashboardController extends Controller
 {
@@ -36,6 +37,20 @@ class DashboardController extends Controller
             ->get()
             ->map(function ($activity) {
                 $ip = $activity->properties['ip'] ?? request()->ip();
+
+                $failedEvents = [
+                    'login_failed',
+                    'account_deactivated',
+                    'access_denied',
+                    'ip_blocked',
+                    'blocked',
+                ];
+
+                $isFailedByEvent = in_array($activity->event, $failedEvents, true);
+                $isFailedByText  = Str::contains(
+                    Str::lower($activity->description ?? ''),
+                    ['gagal', 'ditolak', 'diblokir']
+                );
                 
                 return [
                     'id' => $activity->id,
@@ -43,7 +58,7 @@ class DashboardController extends Controller
                     'causer_name' => $activity->causer ? $activity->causer->name : 'Sistem / Tamu',
                     'ip_address' => $ip,
                     'created_at' => $activity->created_at?->toIso8601String(),
-                    'is_success' => !str_contains(strtolower($activity->description), 'gagal'),
+                    'is_success' => ! ($isFailedByEvent || $isFailedByText),
                 ];
             });
 

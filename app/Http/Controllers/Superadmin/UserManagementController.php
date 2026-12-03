@@ -9,17 +9,14 @@ use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use Inertia\Inertia;
 use Illuminate\Support\Str;
-use Symfony\Component\Console\Input\Input;
+use App\Support\AuditLogger;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rules\Password;
 
 class UserManagementController extends Controller
 {
     public function index(Request $request)
     {
-        // abort_unless(
-        //    $this->isAuthorizedSuperadmin($request->user()),
-        //     403,
-        //     'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
-        // );
 
         $request->validate([
             'bidang' => [
@@ -45,37 +42,65 @@ class UserManagementController extends Controller
 
     public function store(Request $request)
     {
-        // abort_unless(
-        //    $this->isAuthorizedSuperadmin($request->user()),
-        //     403,
-        //     'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
-        // );
+        // Normalisasi input
+        $request->merge([
+            'name' => is_string($request->input('name'))
+                ? trim($request->input('name'))
+                : $request->input('name'),
+
+            'username' => is_string($request->input('username'))
+                ? Str::lower(trim($request->input('username')))
+                : $request->input('username'),
+
+            'email' => is_string($request->input('email'))
+                ? Str::lower(trim($request->input('email')))
+                : $request->input('email'),
+        ]);
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'max:15'],
+            'name' => [
+                'required',
+                'string',
+                'max:255'
+            ],
+
+            'username' => [
+                'required',
+                'string',
+                'min:4',
+                'max:15',
+                'alpha_dash',
+                Rule::unique('users', 'username')
+            ],
+            
             'email' => [
                 'required',
+                'string',
                 'email',
                 'max:255',
-                'ends_with:@denpasarkota.com',
-                'unique:users,email',
+                Rule::unique('users', 'email'),
                 'ends_with:@denpasarkota.com',
             ],
-            'password' => ['required', 'string', 'min:8'],
+
+            'password' => [
+                'required',
+                'string',
+                Password::min(8),
+                'confirmed',
+            ],
+
             'role' => [
                 'required',
                 Rule::in(config('access.roles')),
             ],
+
             'bidang' => [
                 'required',
                 Rule::in(config('access.bidang')),
             ],
         ]);
 
-        $validated['username'] = Str::lower($validated['username']);
-
-        User::create([
+        $user = User::create([
             'name' => $validated['name'],
             'username' => $validated['username'],
             'email' => $validated['email'],
@@ -85,17 +110,12 @@ class UserManagementController extends Controller
             'is_active' => true,
         ]);
 
-        return back()->with('success', 'User berhasil ditambahkan.');
+        return back()->with('success', "Pengguna {$user['name']} berhasil ditambahkan.");
     }
 
     
     public function update(Request $request, User $user)
     {
-        // abort_unless(
-        //    $this->isAuthorizedSuperadmin($request->user()),
-        //     403,
-        //     'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
-        // );
 
         // Lindungi akun superadmin dari perubahan melalui fitur ini.
         if ($user->role === 'superadmin') {
@@ -105,19 +125,50 @@ class UserManagementController extends Controller
             );
         }
 
+        // Normalisasi input
+        $request->merge([
+            'name' => is_string($request->input('name'))
+                ? trim($request->input('name'))
+                : $request->input('name'),
+
+            'username' => is_string($request->input('username'))
+                ? Str::lower(trim($request->input('username')))
+                : $request->input('username'),
+
+            'email' => is_string($request->input('email'))
+                ? Str::lower(trim($request->input('email')))
+                : $request->input('email'),
+        ]);
+
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'username' => ['required', 'string', 'max:15'],
+            'name' => [
+                'required',
+                'string',
+                'max:255'
+            ],
+
+            'username' => [
+                'required',
+                'string',
+                'min:4',
+                'max:15',
+                'alpha_dash',
+                Rule::unique('users', 'username')->ignore($user->id)
+            ],
+
             'email' => [
                 'required',
                 'email',
                 'max:255',
-                'ends_with:@denpasarkota.com',
+                'string',
                 Rule::unique('users', 'email')->ignore($user->id),
                 'ends_with:@denpasarkota.com',
             ],
             'password' => [
-                'nullable', 'string', 'min:8', 'confirmed',
+                'nullable',
+                'string',
+                Password::min(8),
+                'confirmed',
             ],
             'role' => [
                 'required',
@@ -127,25 +178,88 @@ class UserManagementController extends Controller
                 'required',
                 Rule::in(config('access.bidang')),
             ],
+        ], [
+            'username.unique' => 'Username sudah digunakan oleh akun lain.',
+            'username.alpha_dash' => 'Username hanya boleh berisi huruf, angka, tanda hubung (-), dan garis bawah (_).',
+            'email.unique' => 'Alamat email sudah terdaftar.',
+            'password.confirmed' => 'Konfirmasi password tidak cocok.',
+            'password.min' => 'Password minimal harus terdiri dari 8 karakter.',
         ]);
 
-        $validated['username'] = Str::lower($validated['username']);
-        
-        $data = [
-            'name' => $validated['name'],
-            'username' => $validated['username'],
-            'email' => $validated['email'],
-            'role' => $validated['role'],
-            'bidang' => $validated['bidang'],
-        ];
+        $result = DB::transaction(function () use(
+            $user,
+            $validated
+        ) {
+            // Ambil ulang user dengan row lock
+            $user = User::query()
+                ->lockForUpdate()
+                ->findOrFail($user->getKey());
+            
+            $data = [
+                'name' => $validated['name'],
+                'username' => $validated['username'],
+                'email' => $validated['email'],
+                'role' => $validated['role'],
+                'bidang' => $validated['bidang'],
+            ];
 
-        if (!empty($validated['password'])) {
-            $data['password'] = Hash::make($validated['password']);
+            $passwordChanged = ! empty($validated['password'])
+                && ! Hash::check(
+                    $validated['password'],
+                    $user->password
+                );
+            
+            if($passwordChanged) {
+                $data['password'] = Hash::make(
+                    $validated['password']
+                );
+            }
+
+            $user->fill($data);
+
+            // Periksa perubahan sebelum disimpan
+            $dirtyFields = array_keys($user->getDirty());
+
+            $profileFields = array_values(
+                array_diff($dirtyFields, ['password'])
+            );
+
+            $profileChanged = ! empty($profileFields);
+
+            if (! empty($dirtyFields)) {
+                $user->save();
+            }
+
+            if ($passwordChanged) {
+                AuditLogger::log(
+                    logName: 'user-management',
+                    description: "Superadmin mengubah password pengguna {$user->name}.",
+                    event: 'password_changed',
+                    customProperties: [
+                        'target_user_id' => $user->id,
+                        'target_username' => $user->username,
+                        'target_role' => $user->role,
+                        'target_bidang' => $user->bidang,
+                    ]
+                );
+            }
+             return [
+                'name' => $user->name,
+                'changed' => ! empty($dirtyFields),
+            ];
+        });
+
+        if (! $result['changed']) {
+            return back()->with(
+                'success',
+                'Tidak ada perubahan data pengguna.'
+            );
         }
 
-        $user->update($data);
-
-        return back()->with('success', 'Data user berhasil diperbarui.');
+        return back()->with(
+            'success',
+            "Data pengguna {$result['name']} berhasil diperbarui."
+        );
     }
 
     
@@ -155,23 +269,27 @@ class UserManagementController extends Controller
  */
     public function destroy(Request $request, User $user)
         {
-            // abort_unless(
-            //     $this->isAuthorizedSuperadmin($request->user()),
-            //         403,
-            //         'Akses ditolak: Akun tidak terdaftar sebagai superadmin secara sah.'
-            // );
+            
+            if ($user->role === 'superadmin') {
+                AuditLogger::log(
+                    logName: 'security',
+                    description: "Percobaan penonaktifan akun Superadmin ditolak oleh sistem.",
+                    event: 'unauthorized_action',
+                    customProperties: [
+                        'user_id' => $user->id,
+                    ]
+                );
+                return back()->with(
+                    'error',
+                    'Akun Superadmin tidak bisa dinonaktifkan.'
+                );
+                
+            }
 
             if ((string) $request->user()->id === (string) $user->id) {
                 return back()->with(
                     'error',
                     'Anda tidak dapat menonaktifkan akun sendiri.'
-                );
-            }
-
-            if ($user->role === 'superadmin') {
-                return back()->with(
-                    'error',
-                    'Akun Superadmin tidak bisa dinonaktifkan.'
                 );
             }
 
@@ -185,8 +303,8 @@ class UserManagementController extends Controller
             return back()->with(
                 'success',
                 $newActiveState
-                    ? 'Akun berhasil diaktifkan kembali.'
-                    : 'Akun berhasil dinonaktifkan.'
+                    ? "Akun  {$user['name']} berhasil diaktifkan kembali."
+                    : "Akun {$user['name']} berhasil dinonaktifkan."
             );
         }
 

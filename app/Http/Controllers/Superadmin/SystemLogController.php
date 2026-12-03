@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 use Spatie\Activitylog\Models\Activity;
+use Illuminate\Validation\Rule;
 
 class SystemLogController extends Controller
 {
@@ -21,10 +22,20 @@ class SystemLogController extends Controller
         // Validasi parameter input dari frontend
         $validated = $request->validate([
             'search'   => ['nullable', 'string', 'max:100'],
-            'log_name' => ['nullable', 'in:default,authentication,user-management,security'],
-            'role'     => ['nullable', 'in:Superadmin,Admin,Pegawai'],
-            'date'     => ['nullable', 'in:Semua Waktu,Hari Ini,7 Hari Terakhir'],
-            'per_page' => ['nullable', 'integer', 'in:10,25,50,100'],
+            'log_name' => [
+                'nullable',
+                'string',
+                Rule::in([
+                    'default',
+                    'authentication',
+                    'user-management',
+                    'security',
+                    'document-activity',
+                ]),
+            ],
+            'role'     => ['nullable', Rule::in(['Superadmin', 'Admin', 'Pegawai'])],
+            'date'     => ['nullable', Rule::in(['Semua Waktu', 'Hari Ini', '7 Hari Terakhir'])],
+            'per_page' => ['nullable', 'integer', Rule::in([10, 25, 50, 100])],
         ]);
 
         $search  = trim($validated['search'] ?? '');
@@ -145,7 +156,7 @@ class SystemLogController extends Controller
             }
         );
 
-        // Eksekusi Server-side Pagination
+        // Server-side Pagination
         $logs = $query
             ->orderByDesc('created_at')
             ->orderByDesc('id')
