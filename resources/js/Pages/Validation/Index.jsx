@@ -57,7 +57,7 @@ export default function ValidationIndex({ auth }) {
 
     return (
         <>
-            <Head title="Validasi Dokumen - SIVALDOK" />
+            <Head title="Validasi Dokumen" />
 
             <div className="min-h-screen bg-[#F5F5F5] font-dmsans text-[#262626] selection:bg-[#8B0F14] selection:text-white">
                 <Navbar auth={auth} />
@@ -74,14 +74,11 @@ export default function ValidationIndex({ auth }) {
                 <main className="mx-auto max-w-5xl px-6 py-12 lg:px-8">
                     {/* Header Halaman */}
                     <div className="mb-8">
-                        <span className="rounded-full bg-[#FCEBEC] px-3.5 py-1 text-xs font-semibold text-[#8B0F14]">
-                            Layanan Publik SIVALDOK
-                        </span>
                         <h1 className="mt-3 font-montserrat text-3xl font-extrabold text-[#262626] sm:text-4xl">
-                            Validasi Dokumen Elektronik
+                            Validasi Dokumen Digital
                         </h1>
                         <p className="mt-2 text-base text-[#7F8C8D]">
-                            Unggah berkas PDF resmi Pemerintah Kota Denpasar untuk memverifikasi keaslian Tanda Tangan Elektronik (TTE) dan keutuhan dokumen.
+                            Unggah berkas PDF/Excel/CSV resmi Pemerintah Kota Denpasar untuk memverifikasi keaslian Tanda Tangan Elektronik (TTE) dan keutuhan dokumen.
                         </p>
                     </div>
 
