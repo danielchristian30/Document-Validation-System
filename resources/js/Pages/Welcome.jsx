@@ -1,23 +1,35 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 
-function FAQItem({ question, answer }) {
-    const [isOpen, setIsOpen] = useState(false);
-
+function FAQItem({ question, answer, isOpen, onToggle }) {
     return (
         <div className="border-b border-[#E5E7EB] last:border-none">
             <button
-                onClick={() => setIsOpen(!isOpen)}
-                className="flex w-full items-center justify-between py-5 text-left transition hover:text-[#8B0F14] focus:outline-none"
+                type="button"
+                aria-expanded={isOpen}
+                onClick={onToggle}
+                className="flex w-full items-center justify-between gap-4 py-5 text-left transition hover:text-[#8B0F14] focus:outline-none"
             >
-                <span className={`text-base font-semibold transition-colors ${isOpen ? 'text-[#8B0F14]' : 'text-[#262626]'}`}>
+                <span
+                    className={`font-montserrat text-sm font-bold leading-snug transition-colors sm:text-base ${
+                        isOpen ? 'text-[#8B0F14]' : 'text-[#262626]'
+                    }`}
+                >
                     {question}
                 </span>
-                <span className="ml-6 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FCEBEC] text-[#8B0F14]">
+                <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+                        isOpen
+                            ? 'bg-[#8B0F14] text-white'
+                            : 'bg-[#FCEBEC] text-[#8B0F14]'
+                    }`}
+                >
                     <svg
-                        className={`h-4 w-4 transform transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                        className={`h-4 w-4 transform transition-transform duration-200 ${
+                            isOpen ? 'rotate-180' : ''
+                        }`}
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -26,9 +38,13 @@ function FAQItem({ question, answer }) {
                     </svg>
                 </span>
             </button>
-            
-            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${isOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
-                <p className="pb-5 pr-6 text-sm leading-relaxed text-[#7F8C8D]">
+
+            <div
+                className={`overflow-hidden transition-all duration-300 ease-in-out ${
+                    isOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
+                }`}
+            >
+                <p className="pb-5 pr-4 text-sm leading-relaxed text-[#525252] sm:pr-10">
                     {answer}
                 </p>
             </div>
@@ -37,10 +53,13 @@ function FAQItem({ question, answer }) {
 }
 
 export default function Welcome({ auth }) {
+    const [openFaqIndex, setOpenFaqIndex] = useState(null);
+
     const steps = [
         {
             id: 1,
-            title: "Unggah Dokumen",
+            title: 'Unggah Dokumen',
+            description: 'Pilih berkas dokumen digital resmi Anda (format PDF, Excel, atau CSV) pada halaman pengecekan.',
             icon: (
                 <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
@@ -49,7 +68,8 @@ export default function Welcome({ auth }) {
         },
         {
             id: 2,
-            title: "Sistem Memindai",
+            title: 'Pemeriksaan Otomatis',
+            description: 'Sistem membaca isi dan keutuhan berkas secara otomatis dalam hitungan detik.',
             icon: (
                 <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
@@ -58,7 +78,8 @@ export default function Welcome({ auth }) {
         },
         {
             id: 3,
-            title: "Pencocokan Kriptografi",
+            title: 'Pencocokan Data Resmi',
+            description: 'Kode pengaman dokumen dicocokkan langsung dengan arsip resmi Pemerintah Kota Denpasar.',
             icon: (
                 <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
@@ -67,7 +88,8 @@ export default function Welcome({ auth }) {
         },
         {
             id: 4,
-            title: "Hasil Validasi",
+            title: 'Hasil Langsung Muncul',
+            description: 'Ketahui seketika apakah dokumen tersebut asli dan sah, atau sudah pernah diubah.',
             icon: (
                 <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -78,38 +100,54 @@ export default function Welcome({ auth }) {
 
     const faqs = [
         {
-            question: "Bagaimana jika dokumen dinyatakan tidak valid / terindikasi palsu?",
-            answer: "Jika status menunjukkan 'Tidak Valid', berarti terdapat perubahan karakter, spasi, atau isi dokumen dari versi resminya. Jangan gunakan dokumen tersebut dan segera laporkan melalui kanal pengaduan resmi Diskominfos Denpasar."
+            question: 'Bagaimana jika dokumen dinyatakan "Tidak Valid"?',
+            answer: 'Artinya isi dokumen tersebut sudah berbeda dari versi aslinya—misalnya ada tulisan, angka, atau tanggal yang diubah. Jangan gunakan dokumen tersebut dan segera konfirmasi ke instansi penerbit atau kanal pengaduan resmi Diskominfos Kota Denpasar.',
         },
         {
-            question: "Mengapa QR Code atau Tanda Tangan Elektronik tidak terbaca?",
-            answer: "Pastikan berkas PDF yang diunggah tidak terpotong, rusak (corrupted), atau di-compress ulang secara berlebihan. Gunakan berkas PDF asli yang diunduh langsung dari portal resmi seperti Dota Denpasar."
+            question: 'Apakah dokumen yang saya unggah akan disimpan di server?',
+            answer: 'Tidak sama sekali. SIVALDEN menjaga penuh privasi Anda. Berkas yang Anda unggah hanya dibaca sementara untuk mencocokkan keasliannya, lalu langsung dihapus otomatis dari sistem setelah pengecekan selesai.',
         },
         {
-            question: "Apakah dokumen fisik atau berkas PDF saya akan disimpan di server?",
-            answer: "Tidak sama sekali. SIVALDOK menerapkan metode Detached Signature. Berkas fisik Anda hanya dibaca di memori sementara untuk dihitung nilai hash-nya, kemudian langsung dihapus secara otomatis dari server."
+            question: 'Format file apa saja yang bisa dicek di SIVALDEN?',
+            answer: 'Saat ini Anda dapat memeriksa keaslian dokumen digital resmi berformat PDF, Excel (XLSX), maupun CSV yang diterbitkan oleh instansi di lingkungan Pemerintah Kota Denpasar.',
         },
         {
-            question: "Di mana saya bisa mendapatkan dokumen resmi Kota Denpasar yang valid?",
-            answer: "Anda dapat mengunduh dokumen resmi melalui portal terbuka Pemerintah Kota Denpasar (seperti dota.denpasarkota.go.id) atau dari instansi penerbit resmi di lingkungan Pemkot Denpasar."
+            question: 'Mengapa dokumen asli saya gagal terbaca saat diperiksa?',
+            answer: 'Pastikan berkas yang diunggah adalah file digital asli yang diunduh langsung dari sumber resmi—bukan hasil foto kamera, scan ulang, atau file yang sudah dikompres sehingga kode keamanannya tidak berubah.',
         },
         {
-            question: "Siapa yang dapat saya hubungi jika mengalami kendala teknis saat validasi?",
-            answer: "Anda dapat menghubungi tim teknis Diskominfos Denpasar melalui WhatsApp Pengaduan, Email resmi, atau nomor Hotline Helpdesk yang tertera pada bagian bawah halaman ini."
-        }
+            question: 'Di mana saya bisa mendapatkan dokumen resmi Kota Denpasar?',
+            answer: (
+                <>
+                    Anda dapat mengunduh dokumen dan data resmi melalui portal terbuka Pemerintah Kota Denpasar{' '}
+                    <a
+                        href="https://dota.denpasarkota.go.id"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[#8B0F14] underline decoration-[#8B0F14]/40 underline-offset-2 transition hover:text-[#6B0A0F] hover:decoration-[#6B0A0F]"
+                    >
+                        dota.denpasarkota.go.id
+                    </a>{' '}
+                    atau langsung dari dinas dan instansi penerbit terkait.
+                </>
+            ),
+        },
+        {
+            question: 'Siapa yang dapat dihubungi jika mengalami kendala?',
+            answer: 'Anda dapat menghubungi tim layanan bantuan Diskominfos Kota Denpasar melalui WhatsApp Pengaduan, Email resmi, atau nomor layanan bantuan yang tertera pada bagian bawah halaman ini.',
+        },
     ];
 
     return (
         <>
-            <Head title="SIVALDEN - Layanan Validasi Dokumen Pemkot Denpasar" />
-            
+            <Head title="Selamat Datang" />
+
             <div className="bg-[#F5F5F5] font-dmsans text-[#262626] selection:bg-[#8B0F14] selection:text-white">
-                
                 {/* Navbar */}
                 <Navbar auth={auth} />
 
-                {/* --- SECTION 1: HERO (EFEK PARALLAX DENGAN bg-fixed) --- */}
-                <section 
+                {/* --- SECTION 1: HERO (DIPERTAHANKAN UTUH) --- */}
+                <section
                     className="relative flex min-h-[calc(100vh-73px)] w-full items-center overflow-hidden bg-cover bg-fixed bg-center"
                     style={{ backgroundImage: `url('/assets/bajra-sandhi_landscape.webp')` }}
                 >
@@ -133,74 +171,82 @@ export default function Welcome({ auth }) {
                         </p>
 
                         <div className="mt-10 flex flex-col gap-4 sm:flex-row">
-                            <a href='/validasi' className="flex items-center justify-center gap-2 rounded-[8px] bg-[#8B0F14] px-8 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F]">
+                            <a href="/validasi" className="flex items-center justify-center gap-2 rounded-[8px] bg-[#8B0F14] px-8 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F]">
                                 Mulai Cek Dokumen
-                            </a>
-                            <a 
-                                href="#faq-bantuan"
-                                className="flex items-center justify-center gap-2 rounded-[8px] border border-white/30 bg-white/10 px-8 py-3.5 text-base font-semibold text-white shadow-sm backdrop-blur-sm transition hover:bg-white/20"
-                            >
-                                Layanan Bantuan & FAQ
                             </a>
                         </div>
                     </div>
                 </section>
 
-                {/* --- SECTION 2: ALUR VALIDASI DOKUMEN --- */}
-                <section id="cara-kerja" className="bg-white py-24 sm:py-32">
+                {/* --- SECTION 2: CARA KERJA SIVALDEN --- */}
+                <section id="cara-kerja" className="bg-white py-20 sm:py-24">
                     <div className="mx-auto max-w-7xl px-6 lg:px-8">
                         <div className="mx-auto max-w-2xl text-center">
-                            <h2 className="font-montserrat text-3xl font-extrabold tracking-tight text-[#262626] sm:text-4xl">
+                            <span className="inline-flex items-center rounded-full bg-[#FCEBEC] px-3.5 py-1 text-xs font-semibold text-[#8B0F14]">
+                                Mudah & Cepat
+                            </span>
+                            <h2 className="mt-3 font-montserrat text-3xl font-extrabold tracking-tight text-[#262626] sm:text-4xl">
                                 Cara Kerja SIVALDEN
                             </h2>
-                            <p className="mt-4 text-lg text-[#7F8C8D]">
-                                Proses validasi dilakukan secara asinkron tanpa mengorbankan privasi dokumen fisik Anda.
+                            <p className="mt-3 text-base leading-relaxed text-[#7F8C8D] sm:text-lg">
+                                Cukup ikuti 4 langkah sederhana berikut untuk memastikan keaslian dokumen digital Anda tanpa perlu keahlian teknis.
                             </p>
                         </div>
 
-                        <div className="mt-16 lg:mt-24">
-                            <div className="relative">
-                                <div className="absolute left-0 top-12 hidden w-full border-t-2 border-dashed border-[#E5E7EB] lg:block" aria-hidden="true"></div>
-
-                                <div className="grid grid-cols-1 gap-12 lg:grid-cols-4 lg:gap-8">
-                                    {steps.map((step) => (
-                                        <div key={step.id} className="relative flex flex-col items-center text-center">
-                                            <div className="relative z-10 flex h-24 w-24 items-center justify-center rounded-full bg-[#FCEBEC] text-[#8B0F14] shadow-sm ring-8 ring-white">
-                                                {step.icon}
-                                                <span className="absolute -right-2 -top-2 flex h-8 w-8 items-center justify-center rounded-full bg-[#262626] text-sm font-bold text-white ring-4 ring-white">
-                                                    {step.id}
-                                                </span>
-                                            </div>
-                                            
-                                            <h3 className="mt-6 font-montserrat text-xl font-bold text-[#262626]">
-                                                {step.title}
-                                            </h3>
-                                            <p className="mt-2 max-w-xs text-base text-[#7F8C8D]">
-                                                {step.description}
-                                            </p>
+                        {/* 4 Kartu Langkah */}
+                        <div className="mt-14 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                            {steps.map((step) => (
+                                <div
+                                    key={step.id}
+                                    className="group relative flex flex-col rounded-2xl border border-[#E5E7EB] bg-[#F9FAFB] p-6 transition-all duration-200 hover:-translate-y-1 hover:border-[#8B0F14]/30 hover:bg-white hover:shadow-md"
+                                >
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FCEBEC] text-[#8B0F14] transition-colors group-hover:bg-[#8B0F14] group-hover:text-white">
+                                            {step.icon}
                                         </div>
-                                    ))}
+                                        <span className="font-montserrat text-xs font-bold tracking-wider text-[#9CA3AF]">
+                                            LANGKAH 0{step.id}
+                                        </span>
+                                    </div>
+
+                                    <h3 className="mt-5 font-montserrat text-lg font-bold text-[#262626]">
+                                        {step.title}
+                                    </h3>
+                                    <p className="mt-2 text-sm leading-relaxed text-[#525252]">
+                                        {step.description}
+                                    </p>
                                 </div>
-                            </div>
+                            ))}
                         </div>
                     </div>
                 </section>
 
-                {/* --- SECTION 3: LAYANAN BANTUAN & FAQ --- */}
-                <section id="faq-bantuan" className="border-t border-[#E5E7EB] bg-[#F5F5F5] px-6 py-24">
-                    <div className="mx-auto max-w-5xl">
-                        <div className="mb-14 text-center">
-                            <span className="rounded-full bg-[#FCEBEC] px-4 py-1.5 text-xs font-semibold text-[#8B0F14]">
-                                Pusat Bantuan & Edukasi
+                {/* --- SECTION 3: LAYANAN BANTUAN & FAQ (ACCORDION TUNGGAL) --- */}
+                <section id="faq-bantuan" className="border-t border-[#E5E7EB] bg-[#F5F5F5] px-6 py-20 sm:py-24">
+                    <div className="mx-auto max-w-4xl">
+                        <div className="mb-12 text-center">
+                            <span className="inline-flex items-center rounded-full bg-[#FCEBEC] px-3.5 py-1 text-xs font-semibold text-[#8B0F14]">
+                                Pusat Bantuan
                             </span>
-                            <h2 className="mt-4 font-montserrat text-3xl font-extrabold text-[#262626] sm:text-4xl">
-                                Pertanyaan Sering Diajukan (FAQ)
+                            <h2 className="mt-3 font-montserrat text-3xl font-extrabold text-[#262626] sm:text-4xl">
+                                Pertanyaan yang Sering Diajukan
                             </h2>
+                            <p className="mt-3 text-base text-[#7F8C8D]">
+                                Jawaban singkat seputar cara memeriksa dokumen dan mengatasi kendala yang mungkin Anda temui.
+                            </p>
                         </div>
 
-                        <div className="mb-16 rounded-xl border border-[#E5E7EB] bg-white px-6 py-3 shadow-sm">
+                        <div className="rounded-2xl border border-[#E5E7EB] bg-white px-6 py-2 shadow-sm sm:px-8">
                             {faqs.map((faq, index) => (
-                                <FAQItem key={index} question={faq.question} answer={faq.answer} />
+                                <FAQItem
+                                    key={index}
+                                    question={faq.question}
+                                    answer={faq.answer}
+                                    isOpen={openFaqIndex === index}
+                                    onToggle={() =>
+                                        setOpenFaqIndex((prev) => (prev === index ? null : index))
+                                    }
+                                />
                             ))}
                         </div>
                     </div>
@@ -210,7 +256,6 @@ export default function Welcome({ auth }) {
                 <div id="kontak">
                     <Footer />
                 </div>
-                
             </div>
         </>
     );
