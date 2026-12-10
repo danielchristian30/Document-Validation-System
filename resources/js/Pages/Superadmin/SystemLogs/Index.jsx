@@ -446,6 +446,64 @@ export default function SystemLogsIndex({
     const [mounted, setMounted] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
 
+    // Drag-to-scroll untuk tabel desktop: klik-tahan lalu geser ke kiri/kanan.
+    const tableScrollRef = useRef(null);
+    const tableDragRef = useRef({
+        isPointerDown: false,
+        startX: 0,
+        scrollLeft: 0,
+        hasDragged: false,
+    });
+    const [isTableDragging, setIsTableDragging] = useState(false);
+
+    const handleTableMouseDown = (event) => {
+        if (event.button !== 0) return;
+
+        // Jangan mengambil alih interaksi tombol/link di dalam tabel.
+        if (event.target.closest('button, a, input, select, textarea, [role="button"]')) {
+            return;
+        }
+
+        const container = event.currentTarget;
+        tableDragRef.current = {
+            isPointerDown: true,
+            startX: event.clientX,
+            scrollLeft: container.scrollLeft,
+            hasDragged: false,
+        };
+    };
+
+    const handleTableMouseMove = (event) => {
+        const drag = tableDragRef.current;
+        if (!drag.isPointerDown) return;
+
+        const deltaX = event.clientX - drag.startX;
+
+        if (Math.abs(deltaX) > 4) {
+            drag.hasDragged = true;
+            setIsTableDragging(true);
+            event.preventDefault();
+        }
+
+        if (drag.hasDragged && tableScrollRef.current) {
+            tableScrollRef.current.scrollLeft = drag.scrollLeft - deltaX;
+        }
+    };
+
+    const stopTableDragging = () => {
+        tableDragRef.current.isPointerDown = false;
+        setIsTableDragging(false);
+    };
+
+    const handleTableClickCapture = (event) => {
+        // Mencegah klik tidak sengaja setelah pengguna selesai menggeser tabel.
+        if (tableDragRef.current.hasDragged) {
+            event.preventDefault();
+            event.stopPropagation();
+            tableDragRef.current.hasDragged = false;
+        }
+    };
+
     const isExporting = exportingFormat !== null;
 
     const activePeriodIndex = Math.max(
@@ -2047,7 +2105,19 @@ export default function SystemLogsIndex({
                                 </div>
 
                                 {/* Desktop/tablet table */}
-                                <div className="hidden max-w-full overflow-x-auto overscroll-x-contain md:block">
+                                <div
+                                    ref={tableScrollRef}
+                                    className={`hidden max-w-full overflow-x-auto overscroll-x-contain md:block ${
+                                        isTableDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+                                    }`}
+                                    onMouseDown={handleTableMouseDown}
+                                    onMouseMove={handleTableMouseMove}
+                                    onMouseUp={stopTableDragging}
+                                    onMouseLeave={stopTableDragging}
+                                    onClickCapture={handleTableClickCapture}
+                                    onDragStart={(event) => event.preventDefault()}
+                                    aria-label="Tabel system logs. Klik dan tahan lalu geser untuk melihat kolom lainnya."
+                                >
                                     <table className="w-full min-w-[1050px] border-collapse text-left text-xs">
                                         <thead className="bg-[#F9FAFB] font-montserrat text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
                                             <tr>

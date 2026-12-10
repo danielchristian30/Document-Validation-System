@@ -246,6 +246,10 @@ export default function UsersIndex({
     const { flash, auth } = usePage().props;
     const [toast, setToast] = useState(null);
 
+    // Nilai ini berasal dari backend, bukan pemeriksaan email di frontend.
+    const isProtectedSuperadmin = (user) =>
+        user?.is_protected_superadmin === true;
+
     useEffect(() => {
         setMounted(true);
 
@@ -375,6 +379,16 @@ export default function UsersIndex({
     };
 
     const handleEditUser = (user) => {
+        if (isProtectedSuperadmin(user)) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: 'Akun Superadmin whitelist hanya dapat dilihat.',
+            });
+            closeDropdown();
+            return;
+        }
+
         setSelectedUser(user);
         setShowFormModal(true);
         closeDropdown();
@@ -387,6 +401,16 @@ export default function UsersIndex({
     };
 
     const handleDeleteClick = (user) => {
+        if (isProtectedSuperadmin(user)) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: 'Akun Superadmin whitelist tidak dapat diubah statusnya.',
+            });
+            closeDropdown();
+            return;
+        }
+
         setSelectedUser(user);
         setShowDeleteModal(true);
         closeDropdown();
@@ -403,22 +427,23 @@ export default function UsersIndex({
     const handleConfirmDeactivate = () => {
         if (!selectedUser || deleteProcessing) return;
 
-        if (String(auth?.user?.id) === String(selectedUser.id)) {
+        // Pertahanan tambahan di frontend; backend tetap menjadi otoritas utama.
+        if (isProtectedSuperadmin(selectedUser)) {
             setToast({
                 id: Date.now(),
                 type: 'error',
-                message: 'Anda tidak dapat menonaktifkan akun sendiri.',
+                message: 'Akun Superadmin whitelist tidak dapat dinonaktifkan.',
             });
             setShowDeleteModal(false);
             setSelectedUser(null);
             return;
         }
 
-        if (selectedUser.role === 'superadmin') {
+        if (String(auth?.user?.id) === String(selectedUser.id)) {
             setToast({
                 id: Date.now(),
                 type: 'error',
-                message: 'Akun Superadmin tidak bisa dinonaktifkan.',
+                message: 'Anda tidak dapat menonaktifkan akun sendiri.',
             });
             setShowDeleteModal(false);
             setSelectedUser(null);
@@ -939,6 +964,7 @@ export default function UsersIndex({
             >
                 {(u) => (
                     <>
+                        {/* Semua akun tetap dapat dilihat. */}
                         <button
                             type="button"
                             role="menuitem"
@@ -952,44 +978,49 @@ export default function UsersIndex({
                             Lihat Profil
                         </button>
 
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleEditUser(u)}
-                            className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] hover:text-[#8B0F14]"
-                        >
-                            <svg className="h-4 w-4 text-[#7F8C8D]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                            Edit Profil
-                        </button>
+                        {/* Akun whitelist hanya memiliki aksi lihat profil. */}
+                        {!isProtectedSuperadmin(u) && (
+                            <>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => handleEditUser(u)}
+                                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] hover:text-[#8B0F14]"
+                                >
+                                    <svg className="h-4 w-4 text-[#7F8C8D]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                    Edit Profil
+                                </button>
 
-                        <hr className="my-1 border-[#E5E7EB]" />
+                                <hr className="my-1 border-[#E5E7EB]" />
 
-                        {u.is_active ? (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => handleDeleteClick(u)}
-                                className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#D92020] transition hover:bg-[#FCEBEC]"
-                            >
-                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                                </svg>
-                                Nonaktifkan Akun
-                            </button>
-                        ) : (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => handleDeleteClick(u)}
-                                className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#1E8E3E] transition hover:bg-[#E6F4EA]"
-                            >
-                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                                Aktifkan Kembali
-                            </button>
+                                {u.is_active ? (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => handleDeleteClick(u)}
+                                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#D92020] transition hover:bg-[#FCEBEC]"
+                                    >
+                                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                                        </svg>
+                                        Nonaktifkan Akun
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => handleDeleteClick(u)}
+                                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#1E8E3E] transition hover:bg-[#E6F4EA]"
+                                    >
+                                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        Aktifkan Kembali
+                                    </button>
+                                )}
+                            </>
                         )}
                     </>
                 )}
@@ -1149,4 +1180,4 @@ export default function UsersIndex({
         </div>
     );
 }
-UsersIndex.layout = (page) => <SuperadminLayout>{page}</SuperadminLayout>;
+UsersIndex.layout = (page) => <SuperadminLayout>{page}</SuperadminLayout>;  

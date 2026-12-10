@@ -17,8 +17,7 @@ class UserManagementController extends Controller
 {
     public function index(Request $request)
     {
-
-        $request->validate([
+        $validated = $request->validate([
             'bidang' => [
                 'nullable',
                 Rule::in(config('access.bidang')),
@@ -27,16 +26,34 @@ class UserManagementController extends Controller
 
         $query = User::query();
 
-        if ($request->filled('bidang')) {
-            $query->where('bidang', $request->bidang);
+        if (!empty($validated['bidang'])) {
+            $query->where('bidang', $validated['bidang']);
         }
 
+        /** @var \Illuminate\Database\Eloquent\Collection<int, User> $userRecords */
+        $userRecords = $query->latest()->get();
+
+        $users = $userRecords->map(function (User $user): array {
+            return [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'role' => $user->role,
+                'bidang' => $user->bidang,
+                'is_active' => (bool) $user->is_active,
+                'deactivated_at' => $user->deactivated_at,
+                'created_at' => $user->created_at,
+                'is_protected_superadmin' => $this->isAuthorizedSuperadmin($user),
+            ];
+        });
+
         return Inertia::render('Superadmin/Users/Index', [
-            'users' => $query->latest()->get(),
+            'users' => $users,
             'rolesList' => config('access.roles'),
             'bidangList' => config('access.bidang'),
             'currentUserRole' => 'superadmin',
-            'selectedBidang' => $request->bidang,
+            'selectedBidang' => $validated['bidang'] ?? null,
         ]);
     }
 
@@ -118,7 +135,19 @@ class UserManagementController extends Controller
     {
 
         // Lindungi akun superadmin dari perubahan melalui fitur ini.
-        if ($user->role === 'superadmin') {
+        if ($this->isAuthorizedSuperadmin($user)) {
+            AuditLogger::log(
+                logName: 'security',
+                description: 'Percobaan perubahan data akun superadmin yang dilindungi ditolak.',
+                event: 'unauthorized_action',
+                customProperties: [
+                    'target_user_id' => $user->id,
+                    'target_username' => $user->username,
+                    'target_email' => $user->email,
+                    'action' => 'toggle_user_status',
+                ]
+            );
+        
             return back()->with(
                 'error',
                 'Akun superadmin tidak dapat diedit melalui fitur ini.'
@@ -270,7 +299,7 @@ class UserManagementController extends Controller
     public function destroy(Request $request, User $user)
         {
             
-            if ($user->role === 'superadmin') {
+            if ($this->isAuthorizedSuperadmin($user)) {
                 AuditLogger::log(
                     logName: 'security',
                     description: "Percobaan penonaktifan akun Superadmin ditolak oleh sistem.",
@@ -281,7 +310,7 @@ class UserManagementController extends Controller
                 );
                 return back()->with(
                     'error',
-                    'Akun Superadmin tidak bisa dinonaktifkan.'
+                    'Akun Superadmin yang terdaftar dalam whitelist tidak bisa dinonaktifkan.'
                 );
                 
             }
@@ -309,4 +338,3 @@ class UserManagementController extends Controller
         }
 
 }
-
