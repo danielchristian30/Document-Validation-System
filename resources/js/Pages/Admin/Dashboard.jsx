@@ -117,6 +117,21 @@ function Icon({ name, className = 'h-5 w-5' }) {
                 />
             </svg>
         ),
+        revoked: (
+            <svg
+                className={className}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={1.8}
+            >
+                <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"
+                />
+            </svg>
+        ),
         alert: (
             <svg
                 className={className}
@@ -339,7 +354,7 @@ export default function AdminDashboard({
 
                             {safeDocuments.length === 0 ? (
                                 <div className="px-6 py-10 text-center text-xs text-[#7F8C8D]">
-                                    Belum ada dokumen pada bidang {bidang}.
+                                    Belum ada dokumen aktif dari pegawai pada bidang {bidang}.
                                 </div>
                             ) : (
                                 <>
@@ -356,7 +371,7 @@ export default function AdminDashboard({
 
                                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                                     <span className="text-[10px] text-[#7F8C8D]">
-                                                        {doc.owner} · {formatDateTime(doc.created_at)}
+                                                        {doc.owner || doc.signer || '-'} · {formatDateTime(doc.created_at)}
                                                     </span>
 
                                                     <StatusBadge status={doc.status} />
@@ -398,7 +413,7 @@ export default function AdminDashboard({
                                                         </td>
 
                                                         <td className="px-5 py-4 text-[#525252]">
-                                                            {doc.owner}
+                                                            {doc.owner || doc.signer || '-'}
                                                         </td>
 
                                                         <td className="px-5 py-4 text-[10px] text-[#7F8C8D]">

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Models\Activity;
@@ -28,7 +29,7 @@ class Document extends Model
         'signed_at',
         'revoked_at',
         'revoked_by',
-        'revoke_reason',
+        'revoked_reason',
     ];
 
     protected function casts(): array
@@ -54,6 +55,11 @@ class Document extends Model
     public function revoker(): BelongsTo
     {
         return $this->belongsTo(User::class, 'revoked_by');
+    }
+
+    public function verifications(): HasMany
+    {
+        return $this->hasMany(DocumentVerification::class, 'document_id');
     }
 
     /**

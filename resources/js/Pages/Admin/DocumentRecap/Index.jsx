@@ -1,68 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Head, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import ExcelJS from 'exceljs';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { EmptyState, Icon, PageHeader, PanelHeader, SearchField, StatusBadge } from '@/Components/AdminUI';
 import StatCard, { StatCardGrid } from '@/Components/StatCard';
 
-// Data rekapitulasi berdasarkan periode (7 Hari, 30 Hari, Semua Data)
-const RECAP_DATA = {
-  '7hari': {
-    total: 64,
-    valid: 60,
-    revoked: 4,
-    topValidated: [
-      { id: '1', document_number: 'DOC-2026-0001', title: 'Laporan Validasi Data Statistik Sektoral 2026', verifications: 42 },
-      { id: '2', document_number: 'DOC-2026-0004', title: 'Surat Keterangan Domisili Usaha', verifications: 31 },
-      { id: '3', document_number: 'DOC-2026-0007', title: 'Kompilasi Data Kependudukan Triwulan III', verifications: 24 },
-      { id: '4', document_number: 'DOC-2026-0009', title: 'Profil Wilayah Kecamatan Denpasar Barat', verifications: 18 },
-      { id: '5', document_number: 'DOC-2026-0012', title: 'Berita Acara Rekonsiliasi Data Sektoral', verifications: 11 },
-    ],
-    cats: [
-      ['Laporan Statistik', 24],
-      ['Data Sektoral', 18],
-      ['Profil Wilayah', 12],
-      ['Surat Keterangan', 6],
-      ['Dokumen Lainnya', 4],
-    ],
-  },
-  '30hari': {
-    total: 248,
-    valid: 232,
-    revoked: 16,
-    topValidated: [
-      { id: '1', document_number: 'DOC-2026-0001', title: 'Laporan Validasi Data Statistik Sektoral 2026', verifications: 168 },
-      { id: '2', document_number: 'DOC-2026-0007', title: 'Kompilasi Data Kependudukan Triwulan III', verifications: 129 },
-      { id: '3', document_number: 'DOC-2026-0004', title: 'Surat Keterangan Domisili Usaha', verifications: 94 },
-      { id: '4', document_number: 'DOC-2026-0015', title: 'Surat Izin Penelitian Sektor TIK', verifications: 76 },
-      { id: '5', document_number: 'DOC-2026-0009', title: 'Profil Wilayah Kecamatan Denpasar Barat', verifications: 53 },
-    ],
-    cats: [
-      ['Laporan Statistik', 92],
-      ['Data Sektoral', 68],
-      ['Profil Wilayah', 51],
-      ['Dokumen Lainnya', 37],
-    ],
-  },
-  semua: {
-    total: 2480,
-    valid: 2382,
-    revoked: 98,
-    topValidated: [
-      { id: '1', document_number: 'DOC-2026-0001', title: 'Laporan Validasi Data Statistik Sektoral 2026', verifications: 1420 },
-      { id: '2', document_number: 'DOC-2026-0007', title: 'Kompilasi Data Kependudukan Triwulan III', verifications: 1105 },
-      { id: '3', document_number: 'DOC-2026-0009', title: 'Profil Wilayah Kecamatan Denpasar Barat', verifications: 892 },
-      { id: '4', document_number: 'DOC-2026-0004', title: 'Surat Keterangan Domisili Usaha', verifications: 764 },
-      { id: '5', document_number: 'DOC-2026-0015', title: 'Surat Izin Penelitian Sektor TIK', verifications: 618 },
-    ],
-    cats: [
-      ['Laporan Statistik', 912],
-      ['Data Sektoral', 684],
-      ['Profil Wilayah', 526],
-      ['Dokumen Lainnya', 358],
-    ],
-  },
+const EMPTY_PERIOD_DATA = {
+  total: 0,
+  valid: 0,
+  revoked: 0,
+  topValidated: [],
+  cats: [],
+};
+
+const DEFAULT_RECAP_DATA = {
+  '7hari': EMPTY_PERIOD_DATA,
+  '30hari': EMPTY_PERIOD_DATA,
+  semua: EMPTY_PERIOD_DATA,
 };
 
 const PERIOD_OPTIONS = [
@@ -98,26 +53,6 @@ const BAR_SHADES = [
   'bg-[#B8252B]',
   'bg-[#CC444A]',
   'bg-[#DC6B70]',
-];
-
-// Seed Log Aktivitas Dokumen
-const INITIAL_LOGS = [
-  { id: 1, document: 'Surat Keterangan Domisili', category: 'Surat Keterangan', actor: 'Ni Made Puspita', action: 'Dokumen ditandatangani', date: '28 Okt 2026, 09.42', status: 'Valid' },
-  { id: 2, document: 'Surat Permohonan Informasi', category: 'Surat Permohonan', actor: 'I Putu Aditya', action: 'Dokumen diunggah', date: '28 Okt 2026, 09.15', status: 'Valid' },
-  { id: 3, document: 'Surat Rekomendasi Usaha', category: 'Surat Rekomendasi', actor: 'Ni Luh Sari', action: 'Kategori diperbarui', date: '28 Okt 2026, 08.58', status: 'Valid' },
-  { id: 4, document: 'Surat Pengantar RT/RW', category: 'Surat Pengantar', actor: 'I Made Wira', action: 'Dokumen diperiksa', date: '27 Okt 2026, 16.35', status: 'Valid' },
-  { id: 5, document: 'Surat Keterangan Usaha', category: 'Surat Keterangan', actor: 'Ni Made Puspita', action: 'Dokumen disahkan', date: '27 Okt 2026, 15.20', status: 'Valid' },
-  { id: 6, document: 'Surat Keterangan Tidak Mampu', category: 'Surat Keterangan', actor: 'I Kadek Mahendra', action: 'Dokumen diterbitkan', date: '27 Okt 2026, 13.04', status: 'Valid' },
-  { id: 7, document: 'Surat Rekomendasi Kegiatan', category: 'Surat Rekomendasi', actor: 'Komang Pradnya', action: 'Dokumen dicabut', date: '27 Okt 2026, 11.45', status: 'Dicabut' },
-  { id: 8, document: 'Laporan Rekapitulasi Data Sektoral', category: 'Data Sektoral', actor: 'I Putu Aditya', action: 'Dokumen diunggah', date: '26 Okt 2026, 14.10', status: 'Valid' },
-  { id: 9, document: 'Surat Izin Penelitian Sektor TIK', category: 'Surat Permohonan', actor: 'Ni Made Puspita', action: 'Dokumen disahkan', date: '26 Okt 2026, 11.20', status: 'Valid' },
-  { id: 10, document: 'Profil Wilayah Denpasar Barat', category: 'Profil Wilayah', actor: 'Ni Luh Sari', action: 'Dokumen diterbitkan', date: '25 Okt 2026, 16.45', status: 'Valid' },
-  { id: 11, document: 'Surat Permohonan Walidata', category: 'Surat Permohonan', actor: 'I Made Wira', action: 'Dokumen diunggah', date: '25 Okt 2026, 10.30', status: 'Valid' },
-  { id: 12, document: 'Berita Acara Statistik Sektoral', category: 'Data Sektoral', actor: 'I Putu Aditya', action: 'Dokumen dicabut', date: '24 Okt 2026, 09.15', status: 'Dicabut' },
-  { id: 13, document: 'Kompilasi Data Kependudukan Triwulan III', category: 'Laporan Statistik', actor: 'Ni Made Puspita', action: 'Dokumen diterbitkan', date: '12 Okt 2026, 14.20', status: 'Valid' },
-  { id: 14, document: 'Surat Tugas Tim Survei Lapangan', category: 'Surat Pengantar', actor: 'I Made Wira', action: 'Dokumen disahkan', date: '05 Okt 2026, 10.05', status: 'Valid' },
-  { id: 15, document: 'Laporan Evaluasi Statistik Sektoral', category: 'Laporan Statistik', actor: 'I Putu Aditya', action: 'Dokumen diunggah', date: '18 Sep 2026, 15.40', status: 'Valid' },
-  { id: 16, document: 'Profil Demografi Kecamatan Denpasar Selatan', category: 'Profil Wilayah', actor: 'Ni Luh Sari', action: 'Dokumen diterbitkan', date: '22 Agu 2026, 11.10', status: 'Valid' },
 ];
 
 function getNiceScaleMax(maxVal) {
@@ -346,12 +281,11 @@ function filterLogsByPeriod(logsList, targetPeriod) {
     .map(({ item }) => item);
 }
 
-export default function DocumentRecapIndex() {
+export default function DocumentRecapIndex({ recapData, logs = [] }) {
   const { props } = usePage();
-  const bidang =
-    props.auth?.user?.bidang ||
-    props.auth?.user?.division ||
-    'Bidang Statistik';
+  const bidang = props.auth?.user?.bidang || 'Unit Kerja';
+  const resolvedRecapData = recapData || DEFAULT_RECAP_DATA;
+  const safeLogs = Array.isArray(logs) ? logs : [];
 
   const [period, setPeriod] = useState('30hari');
   const [exportPeriod, setExportPeriod] = useState('30hari');
@@ -371,8 +305,7 @@ export default function DocumentRecapIndex() {
     PERIOD_OPTIONS.findIndex((option) => option.value === exportPeriod)
   );
 
-  // State Log Aktivitas, Search, Paginasi, & Refresh
-  const [logs] = useState(INITIAL_LOGS);
+  // State Search, Paginasi, & Refresh
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -448,7 +381,7 @@ export default function DocumentRecapIndex() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const d = RECAP_DATA[period] || RECAP_DATA['30hari'];
+  const d = resolvedRecapData[period] || resolvedRecapData['30hari'] || EMPTY_PERIOD_DATA;
   const topValidatedList = (d.topValidated || []).map((item) => ({
     ...item,
     verifications: Number(item.verifications ?? item.checks ?? 0),
@@ -488,12 +421,12 @@ export default function DocumentRecapIndex() {
   // Filter berdasarkan kata kunci pencarian
   const searchedLogs = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase();
-    return logs.filter((log) => {
+    return safeLogs.filter((log) => {
       if (!keyword) return true;
       return [log.document, log.category, log.actor, log.action]
-        .some((val) => val.toLowerCase().includes(keyword));
+        .some((val) => String(val ?? '').toLowerCase().includes(keyword));
     });
-  }, [logs, searchQuery]);
+  }, [safeLogs, searchQuery]);
 
   // Filter log tabel utama berdasarkan periode aktif di halaman
   const filteredLogs = useMemo(
@@ -502,7 +435,7 @@ export default function DocumentRecapIndex() {
   );
 
   // Data untuk modal ekspor berdasarkan exportPeriod yang dipilih di modal
-  const exportRecap = RECAP_DATA[exportPeriod] || RECAP_DATA['30hari'];
+  const exportRecap = resolvedRecapData[exportPeriod] || resolvedRecapData['30hari'] || EMPTY_PERIOD_DATA;
   const exportLogsList = useMemo(
     () => filterLogsByPeriod(searchedLogs, exportPeriod),
     [searchedLogs, exportPeriod]
@@ -521,8 +454,10 @@ export default function DocumentRecapIndex() {
     setShowExportModal(true);
   };
 
-  // Handler Refresh dengan Toast Konsisten + Replay Animasi Statistik
+  // Handler Refresh dengan Inertia Partial Reload + Replay Animasi Statistik
   const handleRefreshLogs = () => {
+    if (isRefreshing) return;
+
     setIsRefreshing(true);
     setToast({
       id: Date.now(),
@@ -530,15 +465,29 @@ export default function DocumentRecapIndex() {
       message: 'Sedang memuat ulang statistik dan log aktivitas dokumen...',
     });
 
-    setTimeout(() => {
-      setIsRefreshing(false);
-      setAnimCycle((prev) => prev + 1);
-      setToast({
-        id: Date.now(),
-        type: 'success',
-        message: 'Statistik dan log aktivitas dokumen berhasil diperbarui.',
-      });
-    }, 600);
+    router.reload({
+      only: ['recapData', 'logs'],
+      preserveScroll: true,
+      preserveState: true,
+      onSuccess: () => {
+        setAnimCycle((prev) => prev + 1);
+        setToast({
+          id: Date.now(),
+          type: 'success',
+          message: 'Statistik dan log aktivitas dokumen berhasil diperbarui.',
+        });
+      },
+      onError: () => {
+        setToast({
+          id: Date.now(),
+          type: 'error',
+          message: 'Gagal memuat ulang data dari server. Silakan coba lagi.',
+        });
+      },
+      onFinish: () => {
+        setIsRefreshing(false);
+      },
+    });
   };
 
   // --- EXPORT EXCEL (.xlsx ASLI VIA EXCELJS - 2 WORKSHEET) ---
@@ -696,26 +645,36 @@ export default function DocumentRecapIndex() {
       sec2Cols.alignment = { vertical: 'middle', horizontal: 'center' };
       sec2Cols.height = 20;
 
-      exportRecap.cats.forEach(([label, value], idx) => {
+      if (exportRecap.cats.length > 0) {
+        exportRecap.cats.forEach(([label, value], idx) => {
+          cursorRow += 1;
+          const row = summarySheet.getRow(cursorRow);
+          row.values = [
+            idx + 1,
+            label,
+            `Kelompok dokumen ${label}`,
+            value,
+            pct(value, exportRecap.total),
+          ];
+          row.height = 20;
+          row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
+          row.getCell(2).font = { name: 'Calibri', size: 10, bold: true };
+          row.getCell(2).alignment = { vertical: 'middle' };
+          row.getCell(3).alignment = { vertical: 'middle' };
+          row.getCell(4).numFmt = '#,##0';
+          row.getCell(4).font = { name: 'Calibri', size: 10, bold: true };
+          row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
+          row.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
+        });
+      } else {
         cursorRow += 1;
-        const row = summarySheet.getRow(cursorRow);
-        row.values = [
-          idx + 1,
-          label,
-          `Kelompok dokumen ${label}`,
-          value,
-          pct(value, exportRecap.total),
-        ];
-        row.height = 20;
-        row.getCell(1).alignment = { horizontal: 'center', vertical: 'middle' };
-        row.getCell(2).font = { name: 'Calibri', size: 10, bold: true };
-        row.getCell(2).alignment = { vertical: 'middle' };
-        row.getCell(3).alignment = { vertical: 'middle' };
-        row.getCell(4).numFmt = '#,##0';
-        row.getCell(4).font = { name: 'Calibri', size: 10, bold: true };
-        row.getCell(4).alignment = { horizontal: 'right', vertical: 'middle' };
-        row.getCell(5).alignment = { horizontal: 'right', vertical: 'middle' };
-      });
+        summarySheet.mergeCells(`A${cursorRow}:E${cursorRow}`);
+        const emptyCatCell = summarySheet.getCell(`A${cursorRow}`);
+        emptyCatCell.value = 'Belum ada data kategori dokumen pada periode ini.';
+        emptyCatCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF7F8C8D' } };
+        emptyCatCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        summarySheet.getRow(cursorRow).height = 22;
+      }
       applyRangeBorder(summarySheet, sec2Start, cursorRow, 1, 5);
 
       // Section 3: Dokumen Paling Sering Diverifikasi
@@ -934,18 +893,27 @@ export default function DocumentRecapIndex() {
       timeStyle: 'short',
     });
 
-    const catRowsHtml = exportRecap.cats
-      .map(
-        ([label, value], idx) => `
+    const catRowsHtml =
+      exportRecap.cats.length > 0
+        ? exportRecap.cats
+            .map(
+              ([label, value], idx) => `
+                <tr>
+                  <td class="center">${idx + 1}</td>
+                  <td>${escapeHtml(label)}</td>
+                  <td class="right bold">${value.toLocaleString('id-ID')}</td>
+                  <td class="right muted">${pct(value, exportRecap.total)}</td>
+                </tr>
+              `
+            )
+            .join('')
+        : `
           <tr>
-            <td class="center">${idx + 1}</td>
-            <td>${escapeHtml(label)}</td>
-            <td class="right bold">${value.toLocaleString('id-ID')}</td>
-            <td class="right muted">${pct(value, exportRecap.total)}</td>
+            <td colspan="4" class="center muted" style="padding: 12px;">
+              Belum ada data kategori dokumen.
+            </td>
           </tr>
-        `
-      )
-      .join('');
+        `;
 
     const exportTopValidated = (exportRecap.topValidated || []).map((item) => ({
       ...item,
@@ -1651,7 +1619,7 @@ export default function DocumentRecapIndex() {
         {/* 1. Grafik Statistik Dokumen Paling Sering Diverifikasi */}
         <div className="flex min-w-0 flex-col rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-5 lg:col-span-7">
           <PanelHeader
-            title="Statistik Dokumen dengan Verifikasi Terbanyak"
+            title="Statistik Verifikasi Terbanyak"
             subtitle="Distribusi verifikasi validitas publik tertinggi."
             action={
               <span className="w-fit shrink-0 rounded-full bg-[#FCEBEC] px-2.5 py-0.5 text-[10px] font-semibold text-[#8B0F14]">
@@ -1829,7 +1797,7 @@ export default function DocumentRecapIndex() {
         {/* 2. Komposisi Status dengan SVG Performance Gauge Donut Chart */}
         <div className="flex min-w-0 flex-col rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-5 lg:col-span-5">
           <PanelHeader
-            title="Persentase Komposisi Status Dokumen"
+            title="Komposisi Status"
             subtitle="Proporsi validitas dokumen pada periode."
           />
 
@@ -1965,43 +1933,49 @@ export default function DocumentRecapIndex() {
           }
         />
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {d.cats.map(([label, value], idx) => {
-            const catBarWidth = (value / maxCat) * 100;
-            return (
-              <div
-                key={`${label}-${idx}`}
-                className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B0F14]/25 hover:shadow-xs"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-semibold text-[#262626]" title={label}>
-                    {label}
-                  </span>
-                  <span className="shrink-0 rounded-md bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#8B0F14] shadow-xs">
-                    <AnimatedNumber value={pctNum(value)} decimals={1} suffix="%" triggerKey={animCycle} duration={750 + idx * 60} />
-                  </span>
-                </div>
+        {d.cats.length > 0 ? (
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {d.cats.map(([label, value], idx) => {
+              const catBarWidth = (value / maxCat) * 100;
+              return (
+                <div
+                  key={`${label}-${idx}`}
+                  className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B0F14]/25 hover:shadow-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-[#262626]" title={label}>
+                      {label}
+                    </span>
+                    <span className="shrink-0 rounded-md bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#8B0F14] shadow-xs">
+                      <AnimatedNumber value={pctNum(value)} decimals={1} suffix="%" triggerKey={animCycle} duration={750 + idx * 60} />
+                    </span>
+                  </div>
 
-                <div className="mt-2 flex items-baseline justify-between">
-                  <span className="font-montserrat text-base font-extrabold text-[#262626]">
-                    <AnimatedNumber value={value} triggerKey={animCycle} duration={700 + idx * 60} />
-                  </span>
-                  <span className="text-[10px] text-[#7F8C8D]">dokumen</span>
-                </div>
+                  <div className="mt-2 flex items-baseline justify-between">
+                    <span className="font-montserrat text-base font-extrabold text-[#262626]">
+                      <AnimatedNumber value={value} triggerKey={animCycle} duration={700 + idx * 60} />
+                    </span>
+                    <span className="text-[10px] text-[#7F8C8D]">dokumen</span>
+                  </div>
 
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E5E7EB]">
-                  <div
-                    className="h-full rounded-full bg-[#8B0F14] transition-[width] duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                    style={{
-                      width: isChartReady ? `${catBarWidth}%` : '0%',
-                      transitionDelay: `${idx * 65}ms`,
-                    }}
-                  />
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E5E7EB]">
+                    <div
+                      className="h-full rounded-full bg-[#8B0F14] transition-[width] duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                      style={{
+                        width: isChartReady ? `${catBarWidth}%` : '0%',
+                        transitionDelay: `${idx * 65}ms`,
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="py-10 text-center text-xs text-[#7F8C8D]">
+            Belum ada data dokumen per kategori pada periode ini.
+          </div>
+        )}
       </section>
 
       {/* LOG AKTIVITAS DOKUMEN DENGAN SEARCH, REFRESH, DOWNLOAD REKAP & PAGINASI */}
@@ -2186,8 +2160,8 @@ export default function DocumentRecapIndex() {
       <div className={`mt-5 flex items-start gap-2 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3 text-[10px] leading-5 text-[#7F8C8D] ${getSectionRevealClass('delay-[300ms]')}`}>
         <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-[#8B0F14]" />
         <p>
-          Angka dan riwayat pada halaman ini merupakan data demonstrasi. Integrasi backend
-          harus menghitung rekap berdasarkan dokumen milik bidang yang sedang terhubung.
+          Data rekapitulasi dan riwayat aktivitas di atas dihitung secara langsung berdasarkan
+          dokumen dan log aktivitas yang tercatat pada unit {bidang}.
         </p>
       </div>
     </AdminLayout>

@@ -21,8 +21,8 @@ class EnsureAuthorizedSuperadmin
 
                 AuditLogger::log(
                     logName: 'security',
-                    description: "Percobaan akses oleh '{$user->name}' ditolak. Superadmin tidak terdaftar dalam whitelist.",
-                    event: 'unauthorized_superadmin',
+                    description: "Percobaan akses oleh {$user->name} dengan role {$user->role} ditolak. Akun Superadmin tidak terdaftar dalam whitelist.",
+                    event: 'access_denied',
                     customProperties: [
                         'user_id' => $user->id,
                         'username' => $user->username,

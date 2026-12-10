@@ -39,7 +39,7 @@ class CheckBlockedIp
             AuditLogger::log(
                 logName: 'security',
                 description: "Percobaan akses ditolak dari alamat IP terblokir : {$clientIp}",
-                event: 'blocked_ip_access',
+                event: 'access_denied',
                 customProperties: [
                     'blocked_ip' => $clientIp,
                 ]

@@ -24,7 +24,7 @@ class EnsureUserIsActive
             AuditLogger::log(
                 logName: 'security',
                 description: 'Akun nonaktif mencoba mengakses sistem.',
-                event: 'inactive_account_access',
+                event: 'access_denied',
                 customProperties: [
                     'user_id' => $user->id,
                     'username' => $user->username,

@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\EmployeeManagementController as AdminEmployeeMana
 use App\Http\Controllers\Employee\DashboardController as EmployeeDashboardController;
 use App\Http\Controllers\Admin\DocumentCategoryController as AdminDocumentCategoryController;
 use App\Http\Controllers\Admin\DocumentRevocationController as AdminDocumentRevocationController;
+use App\Http\Controllers\Admin\DocumentRecapController as AdminDocumentRecapController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -82,8 +83,9 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
             Route::get('/revocations', [AdminDocumentRevocationController::class, 'index'])->name('revocations.index');
             Route::patch('/revocations/{document}', [AdminDocumentRevocationController::class, 'revoke'])->name('revocations.revoke');
         });
-    
-        Route::get('/admin/document-recap', function () { return Inertia::render('Admin/DocumentRecap/Index'); })->name('admin.document-recap.index');
+
+        // Document Recap
+        Route::get('/admin/document-recap', [AdminDocumentRecapController::class, 'index'])->name('admin.document-recap.index');
 });
 
 // Route Employee
