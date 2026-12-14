@@ -423,7 +423,7 @@ export default function EmployeeLayout({ children }) {
                                 </div>
                                 <div className="min-w-0">
                                     <p className="truncate text-xs font-bold text-white">{employeeUser.name}</p>
-                                    <p className="truncate text-[10px] text-white/70">{employeeUser.bidang}</p>
+                                    <p className="truncate text-[10px] text-white/70">{employeeUser.email}</p>
                                 </div>
                             </div>
                             <svg
@@ -518,7 +518,7 @@ export default function EmployeeLayout({ children }) {
 
                     <div className="shrink-0 border-t border-white/10">
                         <div className="px-4 pt-3 text-[10px] font-semibold uppercase tracking-wider text-white/55">
-                            {employeeUser.bidang}
+                            {employeeUser.email}
                         </div>
                         <ProfileActions user={authUser || employeeUser} onNavigate={closeSidebar} mobile />
                     </div>
