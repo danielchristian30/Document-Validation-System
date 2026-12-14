@@ -1,3 +1,31 @@
+# ==========================================
+# SIVALDEN Security & Secrets Protection
+# ==========================================
+
+# Environment & Kredensial
+.env
+.env.*
+!.env.example
+
+# Pasangan Kunci Kriptografi & Sertifikat
+/storage/app/keys/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Berkas Dokumen Sementara & Hasil Signing Pegawai
+/storage/app/private/
+/storage/app/temp/
+/storage/app/signed_documents/
+
+# Backup Database & Log Lokal
+*.sql
+*.dump
+*.sqlite
+*.sqlite3
+/storage/logs/*.log
+
 /.phpunit.cache
 /node_modules
 /public/build
@@ -6,7 +34,6 @@
 /storage/*.key
 /storage/pail
 /vendor
-.env
 .env.backup
 .env.production
 .phpactor.json

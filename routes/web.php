@@ -15,6 +15,7 @@ use App\Http\Controllers\Employee\DashboardController as EmployeeDashboardContro
 use App\Http\Controllers\Admin\DocumentCategoryController as AdminDocumentCategoryController;
 use App\Http\Controllers\Admin\DocumentRevocationController as AdminDocumentRevocationController;
 use App\Http\Controllers\Admin\DocumentRecapController as AdminDocumentRecapController;
+use App\Http\Controllers\Employee\SignDocumentController as EmployeeSignDocumentController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -91,9 +92,12 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 // Route Employee
 Route::middleware(['auth', 'role:employee'])->group(function () {
     Route::get('/employee/dashboard', [EmployeeDashboardController::class, 'index'])->name('employee.dashboard');
-    Route::get('/employee/sign-document', function () {
-        return Inertia::render('Employee/SignDocument/Index');
-    })->name('employee.sign-document.index');
+    Route::get('/employee/sign-document', [EmployeeSignDocumentController::class, 'index'])->name('employee.sign-document.index');
+    Route::post('/employee/sign-document', [EmployeeSignDocumentController::class, 'store'])->name('employee.sign-document.store');
+    Route::get('/employee/sign-document/{document}/download', [EmployeeSignDocumentController::class, 'download'])->name('employee.sign-document.download');
+    // Route::get('/employee/sign-document', function () {
+    //     return Inertia::render('Employee/SignDocument/Index');
+    // })->name('employee.sign-document.index');
 });
 
 Route::middleware(['auth','superadmin.whitelist'])->group(function () {

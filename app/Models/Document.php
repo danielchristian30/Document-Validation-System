@@ -22,8 +22,13 @@ class Document extends Model
         'category_id',
         'uploader_id',
         'name',
+        'original_filename',
+        'file_extension',
+        'file_size',
         'file_hash',
         'file_signature',
+        'unit_count',
+        'temp_file_path',
         'status',
         'error_message',
         'signed_at',
@@ -35,18 +40,18 @@ class Document extends Model
     protected function casts(): array
     {
         return [
+            'file_size'  => 'integer',
+            'unit_count' => 'integer',
             'signed_at'  => 'datetime',
             'revoked_at' => 'datetime',
         ];
     }
 
-    // Relasi bahwa dokumen milik 1 kategori tertentu
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class, 'category_id');
     }
 
-    // Relasi bahwa dokumen diunggah oleh satu user atau uploader
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploader_id');
@@ -57,19 +62,22 @@ class Document extends Model
         return $this->belongsTo(User::class, 'revoked_by');
     }
 
+    public function units(): HasMany
+    {
+        return $this->hasMany(DocumentUnit::class, 'document_id')->orderBy('unit_index');
+    }
+
     public function verifications(): HasMany
     {
         return $this->hasMany(DocumentVerification::class, 'document_id');
     }
 
-    /**
-     * Konfigurasi pencatatan activity log untuk model Document.
-     */
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
             ->useLogName('document-activity')
             ->logOnly([
+                'document_number',
                 'category_id',
                 'name',
                 'status',
@@ -81,9 +89,6 @@ class Document extends Model
             ->dontSubmitEmptyLogs();
     }
 
-    /**
-     * Menyesuaikan nama event, deskripsi, dan metadata request ke setiap aktivitas model.
-     */
     public function tapActivity(Activity $activity, string $eventName): void
     {
         $actor = Auth::user();

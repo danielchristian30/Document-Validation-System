@@ -7,92 +7,22 @@ import StatCard, { StatCardGrid } from '@/Components/StatCard';
 
 const MAX_BATCH_FILES = 10;
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB per berkas
-const ACCEPTED_EXTENSIONS = ['pdf', 'csv', 'xlsx'];
+const ACCEPTED_EXTENSIONS = ['pdf', 'docx', 'xlsx', 'csv'];
 const ACCEPTED_MIME_TYPES = new Set([
     'application/pdf',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     'text/csv',
     'application/csv',
     'text/comma-separated-values',
     'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 ]);
-
-const DEFAULT_CATEGORIES = [
-    { id: 1, name: 'Laporan Statistik' },
-    { id: 2, name: 'Data Sektoral' },
-    { id: 3, name: 'Profil Wilayah' },
-    { id: 4, name: 'Berita Acara' },
-    { id: 5, name: 'Surat Keterangan' },
-    { id: 6, name: 'Dokumen Lainnya' },
-];
-
-const INITIAL_DOCUMENTS = [
-    {
-        id: 1,
-        title: 'Laporan Statistik Kependudukan Triwulan III',
-        category: 'Laporan Statistik',
-        file_name: 'laporan-statistik-kependudukan-tw3-2026.pdf',
-        file_size: '1,42 MB',
-        sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-        signed_at: '18 Nov 2026, 09.42 WITA',
-        status: 'Valid',
-    },
-    {
-        id: 2,
-        title: 'Data Perkembangan Ekonomi Daerah',
-        category: 'Data Sektoral',
-        file_name: 'data-perkembangan-ekonomi-daerah-2026.xlsx',
-        file_size: '2,18 MB',
-        sha256: '8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4',
-        signed_at: '17 Nov 2026, 08.50 WITA',
-        status: 'Valid',
-    },
-    {
-        id: 3,
-        title: 'Berita Acara Verifikasi Walidata Kominfo',
-        category: 'Berita Acara',
-        file_name: 'ba-verifikasi-walidata-kominfo-scan.pdf',
-        file_size: '3,75 MB',
-        sha256: '4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a',
-        signed_at: '15 Nov 2026, 15.16 WITA',
-        status: 'Gagal',
-    },
-    {
-        id: 4,
-        title: 'Profil Demografi Kecamatan Denpasar Selatan',
-        category: 'Profil Wilayah',
-        file_name: 'profil-demografi-densel-2026.csv',
-        file_size: '485 KB',
-        sha256: '2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae',
-        signed_at: '11 Nov 2026, 14.05 WITA',
-        status: 'Valid',
-    },
-    {
-        id: 5,
-        title: 'Rekapitulasi Indikator Kinerja Utama Bidang',
-        category: 'Laporan Statistik',
-        file_name: 'rekap-iku-bidang-statistik-2026.xlsx',
-        file_size: '960 KB',
-        sha256: '6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b',
-        signed_at: '06 Nov 2026, 11.24 WITA',
-        status: 'Valid',
-    },
-    {
-        id: 6,
-        title: 'Draft Awal Matriks Data Sektoral',
-        category: 'Data Sektoral',
-        file_name: 'draft-matriks-data-sektoral-v1.csv',
-        file_size: '740 KB',
-        sha256: 'd4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35',
-        signed_at: '02 Nov 2026, 10.12 WITA',
-        status: 'Dicabut',
-    },
-];
 
 const STATUS_FILTER_OPTIONS = [
     { value: 'semua', label: 'Semua Status' },
     { value: 'Valid', label: 'Valid' },
     { value: 'Menunggu', label: 'Menunggu' },
+    { value: 'Diproses', label: 'Diproses' },
     { value: 'Gagal', label: 'Gagal' },
     { value: 'Dicabut', label: 'Dicabut' },
 ];
@@ -119,43 +49,18 @@ function formatBytes(bytes) {
 
 function formatTitleFromFilename(filename) {
     return String(filename || '')
-        .replace(/\.(pdf|csv|xlsx)$/i, '')
+        .replace(/\.(pdf|docx|xlsx|csv)$/i, '')
         .replace(/[-_]+/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
         .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function formatStatus(status) {
-    const map = {
-        signed: 'Valid',
-        valid: 'Valid',
-        revoked: 'Dicabut',
-        dicabut: 'Dicabut',
-        pending: 'Menunggu',
-        menunggu: 'Menunggu',
-        processing: 'Diproses',
-        diproses: 'Diproses',
-        failed: 'Gagal',
-        gagal: 'Gagal',
-    };
-    const key = String(status || '').toLowerCase();
-    return map[key] || status || 'Valid';
-}
-
-function escapeHtml(value) {
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-}
-
-function FileFormatBadge({ filename }) {
-    const ext = getFileExtension(filename).toUpperCase() || 'FILE';
+function FileFormatBadge({ filename, extension }) {
+    const ext = String(extension || getFileExtension(filename) || 'FILE').toUpperCase();
     const styles = {
         PDF: 'bg-[#FCEBEC] text-[#8B0F14] ring-1 ring-inset ring-[#8B0F14]/20',
+        DOCX: 'bg-[#EEF2FF] text-[#3730A3] ring-1 ring-inset ring-[#3730A3]/20',
         XLSX: 'bg-[#E6F4EA] text-[#1E8E3E] ring-1 ring-inset ring-[#1E8E3E]/20',
         CSV: 'bg-[#E8F1FD] text-[#1A56DB] ring-1 ring-inset ring-[#1A56DB]/20',
     };
@@ -171,21 +76,16 @@ function FileFormatBadge({ filename }) {
     );
 }
 
-async function computeFileSha256(file) {
-    if (typeof window !== 'undefined' && window.crypto?.subtle && file?.arrayBuffer) {
-        const buffer = await file.arrayBuffer();
-        const hashBuffer = await window.crypto.subtle.digest('SHA-256', buffer);
-        const hashArray = Array.from(new Uint8Array(hashBuffer));
-        return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    const seed = `${file.name}-${file.size}-${file.lastModified}`;
-    let hex = '';
-    for (let i = 0; i < 64; i += 1) {
-        const code = seed.charCodeAt(i % seed.length) + i * 17;
-        hex += (code % 16).toString(16);
-    }
-    return hex;
+function DownloadIcon({ className = 'h-3.5 w-3.5' }) {
+    return (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"
+            />
+        </svg>
+    );
 }
 
 function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max-w-lg', children }) {
@@ -207,7 +107,6 @@ function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max
 
         if (isOpen) {
             setShouldRender(true);
-
             if (prefersReducedMotion) {
                 setIsVisible(true);
             } else {
@@ -290,62 +189,29 @@ function LoadingSpinner({ className = 'h-4 w-4 text-white' }) {
 }
 
 export default function SignDocumentIndex({
-    categories: pageCategories,
-    documents: pageDocuments,
+    categories = [],
+    documents = [],
+    has_pending_documents: hasPendingDocuments = false,
 }) {
     const { props } = usePage();
     const user = props.auth?.user || {};
-    const displayName = user.name || user.username || 'Ni Made Puspita';
-    const bidangRaw = user.bidang || user.division || 'Bidang Statistik';
-    const bidang =
-        typeof bidangRaw === 'object'
-            ? bidangRaw.name || 'Bidang Statistik'
-            : bidangRaw;
-
-    const categoryOptions = useMemo(() => {
-        if (Array.isArray(pageCategories) && pageCategories.length > 0) {
-            return pageCategories.map((cat, idx) =>
-                typeof cat === 'string'
-                    ? { id: idx + 1, name: cat }
-                    : { id: cat.id ?? idx + 1, name: cat.name || cat.title || `Kategori ${idx + 1}` }
-            );
-        }
-        return DEFAULT_CATEGORIES;
-    }, [pageCategories]);
+    const displayName = user.name || user.username || 'Pegawai';
+    const bidang = typeof user.bidang === 'object' ? user.bidang?.name || 'Bidang' : user.bidang || 'Bidang';
 
     const [isEntered, setIsEntered] = useState(false);
     const [mounted, setMounted] = useState(false);
     const [toast, setToast] = useState(null);
 
-    // State daftar dokumen pegawai
-    const [documents, setDocuments] = useState(() => {
-        if (Array.isArray(pageDocuments) && pageDocuments.length > 0) {
-            return pageDocuments.map((doc, idx) => ({
-                id: doc.id ?? idx + 1,
-                title: doc.title || doc.name || 'Dokumen Tanpa Judul',
-                category: doc.category?.name || doc.category || 'Umum',
-                file_name: doc.file_name || doc.original_name || 'dokumen.pdf',
-                file_size: doc.file_size || '-',
-                sha256: doc.sha256 || doc.hash || '-',
-                signed_at: doc.signed_at || doc.created_at || '-',
-                status: formatStatus(doc.status),
-            }));
-        }
-        return INITIAL_DOCUMENTS;
-    });
-
-    // State Form & Antrean Penandatanganan Digital (Batch maks 10: PDF, CSV, XLSX)
+    // Form & Antrean Batch Upload
     const fileInputRef = useRef(null);
-    const prepTimersRef = useRef(new Map());
-    const [selectedCategory, setSelectedCategory] = useState(categoryOptions[0]?.name || 'Laporan Statistik');
-    // Array<{ id, file, title, defaultTitle, stage: 'preparing' | 'ready' | 'signing' | 'done', progress: number }>
+    const [selectedCategoryId, setSelectedCategoryId] = useState(() => categories[0]?.id ?? '');
     const [queuedFiles, setQueuedFiles] = useState([]);
     const [isDragging, setIsDragging] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [signProgress, setSignProgress] = useState(0); // 0 -> 100 (garis indikator tanpa angka)
+    const [uploadProgress, setUploadProgress] = useState(0);
     const [formErrors, setFormErrors] = useState({});
 
-    // State Filter, Search, Paginasi & Modal Detail
+    // Filter, Search, Paginasi & Modal Detail
     const [searchQuery, setSearchQuery] = useState('');
     const [statusFilter, setStatusFilter] = useState('semua');
     const [currentPage, setCurrentPage] = useState(1);
@@ -354,8 +220,23 @@ export default function SignDocumentIndex({
     const itemsPerPage = 5;
 
     useEffect(() => {
-        setMounted(true);
+        if (categories.length > 0 && !categories.some((c) => c.id === selectedCategoryId)) {
+            setSelectedCategoryId(categories[0].id);
+        }
+    }, [categories, selectedCategoryId]);
 
+    useEffect(() => {
+        if (props.flash?.error) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: props.flash.error,
+            });
+        }
+    }, [props.flash?.error]);
+
+    useEffect(() => {
+        setMounted(true);
         if (typeof window === 'undefined') return undefined;
 
         if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -365,7 +246,6 @@ export default function SignDocumentIndex({
 
         let frameId1 = 0;
         let frameId2 = 0;
-
         frameId1 = window.requestAnimationFrame(() => {
             frameId2 = window.requestAnimationFrame(() => {
                 setIsEntered(true);
@@ -378,17 +258,20 @@ export default function SignDocumentIndex({
         };
     }, []);
 
-    // Bersihkan seluruh timer staging antrean saat komponen unmount
+    // Auto-polling status selama masih ada dokumen yang diproses Queue Worker
     useEffect(() => {
-        const timersMap = prepTimersRef.current;
-        return () => {
-            timersMap.forEach((entry) => {
-                if (entry.timeoutId) window.clearTimeout(entry.timeoutId);
-                if (entry.intervalId) window.clearInterval(entry.intervalId);
+        if (!hasPendingDocuments) return undefined;
+
+        const intervalId = window.setInterval(() => {
+            router.reload({
+                only: ['documents', 'has_pending_documents'],
+                preserveScroll: true,
+                preserveState: true,
             });
-            timersMap.clear();
-        };
-    }, []);
+        }, 2500);
+
+        return () => window.clearInterval(intervalId);
+    }, [hasPendingDocuments]);
 
     useEffect(() => {
         if (!toast || toast.type === 'loading') return undefined;
@@ -400,17 +283,6 @@ export default function SignDocumentIndex({
         isEntered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2.5'
     }`;
 
-    // Status kesiapan antrean di panel kanan
-    const isPreparingFiles = useMemo(
-        () => queuedFiles.some((item) => item.stage === 'preparing'),
-        [queuedFiles]
-    );
-    const readyFilesCount = useMemo(
-        () => queuedFiles.filter((item) => item.stage === 'ready' || item.stage === 'done').length,
-        [queuedFiles]
-    );
-
-    // Statistik Dinamis Berdasarkan Daftar Dokumen
     const statsSummary = useMemo(() => {
         const total = documents.length;
         const valid = documents.filter((doc) => doc.status === 'Valid').length;
@@ -418,14 +290,13 @@ export default function SignDocumentIndex({
         return { total, valid, issues };
     }, [documents]);
 
-    // Filter & Pencarian Tabel Riwayat
     const filteredDocuments = useMemo(() => {
         const keyword = searchQuery.trim().toLowerCase();
         return documents.filter((doc) => {
             const matchStatus = statusFilter === 'semua' || doc.status === statusFilter;
             if (!matchStatus) return false;
             if (!keyword) return true;
-            return [doc.title, doc.category, doc.file_name, doc.sha256]
+            return [doc.document_number, doc.title, doc.category, doc.file_name, doc.sha256]
                 .some((val) => String(val || '').toLowerCase().includes(keyword));
         });
     }, [documents, searchQuery, statusFilter]);
@@ -438,64 +309,8 @@ export default function SignDocumentIndex({
         setCurrentPage(1);
     }, [searchQuery, statusFilter]);
 
-    const clearItemPrepTimer = (id) => {
-        const existing = prepTimersRef.current.get(id);
-        if (existing) {
-            if (existing.timeoutId) window.clearTimeout(existing.timeoutId);
-            if (existing.intervalId) window.clearInterval(existing.intervalId);
-            prepTimersRef.current.delete(id);
-        }
-    };
-
-    const clearAllPrepTimers = () => {
-        prepTimersRef.current.forEach((entry) => {
-            if (entry.timeoutId) window.clearTimeout(entry.timeoutId);
-            if (entry.intervalId) window.clearInterval(entry.intervalId);
-        });
-        prepTimersRef.current.clear();
-    };
-
-    // Simulasi pemuatan & pemeriksaan berkas di panel kanan (0 -> 100%) sebelum siap di-sign
-    const startFilePreparationSimulation = (itemId, delayMs = 0) => {
-        clearItemPrepTimer(itemId);
-
-        const durationMs = 1150;
-        const tickMs = 40;
-
-        const timeoutId = window.setTimeout(() => {
-            const startTime = Date.now();
-            const intervalId = window.setInterval(() => {
-                const elapsed = Date.now() - startTime;
-                const rawRatio = Math.min(1, elapsed / durationMs);
-                const easedProgress = Math.round((1 - Math.pow(1 - rawRatio, 2.2)) * 100);
-
-                if (rawRatio >= 1) {
-                    clearItemPrepTimer(itemId);
-                    setQueuedFiles((prev) =>
-                        prev.map((item) =>
-                            item.id === itemId && item.stage === 'preparing'
-                                ? { ...item, stage: 'ready', progress: 100 }
-                                : item
-                        )
-                    );
-                } else {
-                    setQueuedFiles((prev) =>
-                        prev.map((item) =>
-                            item.id === itemId && item.stage === 'preparing'
-                                ? { ...item, progress: Math.max(8, easedProgress) }
-                                : item
-                        )
-                    );
-                }
-            }, tickMs);
-
-            prepTimersRef.current.set(itemId, { timeoutId: null, intervalId });
-        }, delayMs);
-
-        prepTimersRef.current.set(itemId, { timeoutId, intervalId: null });
-    };
-
     const handleCopyText = async (text, label = 'Teks') => {
+        if (!text) return;
         try {
             await navigator.clipboard?.writeText(text);
             setToast({
@@ -522,11 +337,6 @@ export default function SignDocumentIndex({
                 ...prev,
                 files: `Batas maksimal ${MAX_BATCH_FILES} berkas per batch telah tercapai.`,
             }));
-            setToast({
-                id: Date.now(),
-                type: 'error',
-                message: `Maksimal ${MAX_BATCH_FILES} berkas (PDF, CSV, XLSX) dalam satu batch upload.`,
-            });
             return;
         }
 
@@ -540,12 +350,10 @@ export default function SignDocumentIndex({
                 rejectedFormat += 1;
                 continue;
             }
-
             if (file.size > MAX_FILE_SIZE_BYTES) {
                 rejectedSize += 1;
                 continue;
             }
-
             if (validItems.length >= remainingSlots) {
                 truncatedCount += 1;
                 continue;
@@ -557,30 +365,18 @@ export default function SignDocumentIndex({
                 file,
                 title: detectedTitle,
                 defaultTitle: detectedTitle,
-                stage: 'preparing',
-                progress: 4,
             });
         }
 
         if (validItems.length > 0) {
             setQueuedFiles((prev) => [...prev, ...validItems]);
             setFormErrors((prev) => ({ ...prev, files: undefined, titles: undefined }));
-
-            validItems.forEach((item, idx) => {
-                startFilePreparationSimulation(item.id, idx * 220);
-            });
         }
 
         const warnings = [];
-        if (rejectedFormat > 0) {
-            warnings.push(`${rejectedFormat} berkas bukan PDF/CSV/XLSX diabaikan`);
-        }
-        if (rejectedSize > 0) {
-            warnings.push(`${rejectedSize} berkas melebihi 10 MB diabaikan`);
-        }
-        if (truncatedCount > 0) {
-            warnings.push(`maksimal ${MAX_BATCH_FILES} berkas per batch (${truncatedCount} berkas tidak ditambahkan)`);
-        }
+        if (rejectedFormat > 0) warnings.push(`${rejectedFormat} berkas bukan PDF/DOCX/XLSX/CSV diabaikan`);
+        if (rejectedSize > 0) warnings.push(`${rejectedSize} berkas melebihi 10 MB diabaikan`);
+        if (truncatedCount > 0) warnings.push(`maksimal ${MAX_BATCH_FILES} berkas per batch`);
 
         if (warnings.length > 0) {
             setToast({
@@ -596,7 +392,6 @@ export default function SignDocumentIndex({
     };
 
     const handleRemoveQueuedFile = (id) => {
-        clearItemPrepTimer(id);
         setQueuedFiles((prev) => prev.filter((item) => item.id !== id));
         setFormErrors((prev) => ({ ...prev, files: undefined, titles: undefined }));
     };
@@ -614,40 +409,26 @@ export default function SignDocumentIndex({
         setQueuedFiles((prev) =>
             prev.map((item) => (item.id === id ? { ...item, title: item.defaultTitle } : item))
         );
-        if (formErrors.titles) {
-            setFormErrors((prev) => ({ ...prev, titles: undefined }));
-        }
     };
 
     const handleResetForm = () => {
-        clearAllPrepTimers();
-        setSelectedCategory(categoryOptions[0]?.name || 'Laporan Statistik');
         setQueuedFiles([]);
-        setSignProgress(0);
+        setUploadProgress(0);
         setFormErrors({});
         if (fileInputRef.current) {
             fileInputRef.current.value = '';
         }
     };
 
-    const handleSignSubmit = async (event) => {
+    const handleSignSubmit = (event) => {
         event.preventDefault();
 
-        if (isPreparingFiles) {
-            setToast({
-                id: Date.now(),
-                type: 'error',
-                message: 'Tunggu hingga seluruh berkas di antrean selesai dimuat sebelum melakukan Sign.',
-            });
-            return;
-        }
-
         const nextErrors = {};
-        if (!selectedCategory) {
+        if (!selectedCategoryId) {
             nextErrors.category = 'Pilih kategori dokumen bidang.';
         }
         if (queuedFiles.length === 0) {
-            nextErrors.files = 'Unggah minimal 1 berkas PDF, CSV, atau XLSX (maksimal 10 berkas).';
+            nextErrors.files = 'Unggah minimal 1 berkas PDF, DOCX, XLSX, atau CSV (maksimal 10 berkas).';
         } else if (queuedFiles.some((item) => !item.title.trim())) {
             nextErrors.titles = 'Setiap dokumen dalam antrean wajib memiliki judul sebelum ditandatangani.';
         }
@@ -657,363 +438,75 @@ export default function SignDocumentIndex({
             setToast({
                 id: Date.now(),
                 type: 'error',
-                message: nextErrors.files || nextErrors.titles || 'Periksa kembali isian formulir Anda.',
+                message: nextErrors.category || nextErrors.files || nextErrors.titles,
             });
             return;
         }
 
         setIsSubmitting(true);
-        setSignProgress(5);
-        setQueuedFiles((prev) =>
-            prev.map((item) => ({ ...item, stage: 'signing', progress: 0 }))
-        );
+        setUploadProgress(15);
         setToast({
             id: Date.now(),
             type: 'loading',
-            message: 'Menghitung hash SHA-256 & menandatangani dokumen...',
+            message: `Mengunggah ${queuedFiles.length} berkas ke antrean penandatanganan...`,
         });
 
-        try {
-            // Penghitungan hash SHA-256 & animasi demo per berkas SETELAH tombol Sign diklik
-            const hashedBatch = [];
-            const totalItems = queuedFiles.length;
+        const formData = new FormData();
+        formData.append('category_id', selectedCategoryId);
+        queuedFiles.forEach((item, index) => {
+            formData.append(`documents[${index}][title]`, item.title.trim());
+            formData.append(`documents[${index}][file]`, item.file);
+        });
 
-            for (let i = 0; i < totalItems; i += 1) {
-                const item = queuedFiles[i];
-
-                setQueuedFiles((prev) =>
-                    prev.map((q) =>
-                        q.id === item.id ? { ...q, stage: 'signing', progress: 35 } : q
-                    )
-                );
-                setSignProgress(Math.round(8 + (i / totalItems) * 65 + (25 / totalItems)));
-
-                const sha256 = await computeFileSha256(item.file);
-                hashedBatch.push({
-                    ...item,
-                    sha256,
+        router.post(route('employee.sign-document.store'), formData, {
+            forceFormData: true,
+            preserveScroll: true,
+            onProgress: (progress) => {
+                if (progress?.percentage) {
+                    setUploadProgress(Math.min(95, Math.max(20, progress.percentage)));
+                }
+            },
+            onSuccess: (page) => {
+                setUploadProgress(100);
+                setIsSubmitting(false);
+                handleResetForm();
+                setToast({
+                    id: Date.now(),
+                    type: 'success',
+                    message:
+                        page?.props?.flash?.success ||
+                        'Dokumen masuk antrean dan sedang diproses untuk penerbitan nomor unik & tanda tangan.',
                 });
-
-                // Jeda animasi bertahap agar alur demo terlihat jelas di panel kanan
-                await new Promise((resolve) => window.setTimeout(resolve, 420));
-
-                setQueuedFiles((prev) =>
-                    prev.map((q) =>
-                        q.id === item.id ? { ...q, stage: 'done', progress: 100 } : q
-                    )
-                );
-                setSignProgress(Math.round(8 + ((i + 1) / totalItems) * 65));
-            }
-
-            const hasBackendRoute =
-                typeof route === 'function' &&
-                typeof route().has === 'function' &&
-                route().has('employee.sign-document.store');
-
-            if (hasBackendRoute) {
-                const formData = new FormData();
-                formData.append('category', selectedCategory);
-                hashedBatch.forEach((item, index) => {
-                    formData.append(`documents[${index}][title]`, item.title.trim());
-                    formData.append(`documents[${index}][sha256]`, item.sha256);
-                    formData.append(`documents[${index}][file]`, item.file);
+            },
+            onError: (errors) => {
+                setIsSubmitting(false);
+                setUploadProgress(0);
+                setFormErrors(errors || {});
+                const firstError = Object.values(errors || {})[0];
+                setToast({
+                    id: Date.now(),
+                    type: 'error',
+                    message: firstError || 'Gagal mengunggah dokumen. Periksa kembali isian Anda.',
                 });
-
-                router.post(route('employee.sign-document.store'), formData, {
-                    forceFormData: true,
-                    preserveScroll: true,
-                    onProgress: (progress) => {
-                        if (progress?.percentage) {
-                            const mapped = Math.round(73 + (progress.percentage / 100) * 22);
-                            setSignProgress((prev) => Math.max(prev, Math.min(95, mapped)));
-                        }
-                    },
-                    onSuccess: () => {
-                        setSignProgress(100);
-                        window.setTimeout(() => {
-                            setIsSubmitting(false);
-                            handleResetForm();
-                            setToast({
-                                id: Date.now(),
-                                type: 'success',
-                                message: `${hashedBatch.length} dokumen berhasil diverifikasi dan ditandatangani.`,
-                            });
-                        }, 300);
-                    },
-                    onError: (errors) => {
-                        setIsSubmitting(false);
-                        setSignProgress(0);
-                        setQueuedFiles((prev) =>
-                            prev.map((q) => ({ ...q, stage: 'ready', progress: 100 }))
-                        );
-                        setFormErrors(errors || {});
-                        setToast({
-                            id: Date.now(),
-                            type: 'error',
-                            message: 'Gagal memproses tanda tangan dokumen. Periksa kembali berkas Anda.',
-                        });
-                    },
-                });
-                return;
-            }
-
-            // Mode demonstrasi interaktif: garis progres mulus hingga 100%
-            setSignProgress(86);
-            await new Promise((resolve) => window.setTimeout(resolve, 260));
-            setSignProgress(95);
-            await new Promise((resolve) => window.setTimeout(resolve, 240));
-            setSignProgress(100);
-            await new Promise((resolve) => window.setTimeout(resolve, 320));
-
-            const nowStr = new Date().toLocaleString('id-ID', {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-            });
-
-            const newlySignedDocs = hashedBatch.map((item, index) => ({
-                id: Date.now() + index,
-                title: item.title.trim(),
-                category: selectedCategory,
-                file_name: item.file.name,
-                file_size: formatBytes(item.file.size),
-                sha256: item.sha256,
-                signed_at: `${nowStr} WITA`,
-                status: 'Valid',
-            }));
-
-            setDocuments((prev) => [...newlySignedDocs, ...prev]);
-            setIsSubmitting(false);
-            handleResetForm();
-
-            if (newlySignedDocs.length === 1) {
-                setSelectedDocument(newlySignedDocs[0]);
-            }
-
-            setToast({
-                id: Date.now(),
-                type: 'success',
-                message:
-                    newlySignedDocs.length === 1
-                        ? `Dokumen "${newlySignedDocs[0].title}" berhasil ditandatangani (SHA-256 terbit).`
-                        : `${newlySignedDocs.length} dokumen batch berhasil ditandatangani (SHA-256 terbit).`,
-            });
-        } catch {
-            setIsSubmitting(false);
-            setSignProgress(0);
-            setQueuedFiles((prev) =>
-                prev.map((q) => ({ ...q, stage: 'ready', progress: 100 }))
-            );
-            setToast({
-                id: Date.now(),
-                type: 'error',
-                message: 'Terjadi kesalahan saat menghitung hash SHA-256 berkas.',
-            });
-        }
+            },
+        });
     };
 
     const handleRefreshDocuments = () => {
         setIsRefreshing(true);
-        setToast({
-            id: Date.now(),
-            type: 'loading',
-            message: 'Memuat ulang daftar dokumen tanda tangan digital...',
+        router.reload({
+            only: ['documents', 'has_pending_documents'],
+            preserveScroll: true,
+            preserveState: true,
+            onFinish: () => {
+                setIsRefreshing(false);
+                setToast({
+                    id: Date.now(),
+                    type: 'success',
+                    message: 'Daftar dokumen berhasil diperbarui.',
+                });
+            },
         });
-
-        window.setTimeout(() => {
-            setIsRefreshing(false);
-            setToast({
-                id: Date.now(),
-                type: 'success',
-                message: 'Daftar dokumen berhasil diperbarui.',
-            });
-        }, 550);
-    };
-
-    // Cetak Bukti Tanda Tangan Digital (Layout A4 Konsisten SIVALDEN)
-    const handlePrintReceipt = (docItem) => {
-        if (!docItem) return;
-
-        const extLabel = getFileExtension(docItem.file_name).toUpperCase() || 'DOKUMEN';
-        const printedAt = new Date().toLocaleString('id-ID', {
-            dateStyle: 'long',
-            timeStyle: 'short',
-        });
-
-        const printHtml = `
-            <!DOCTYPE html>
-            <html lang="id">
-            <head>
-                <meta charset="utf-8" />
-                <title>Bukti Tanda Tangan Digital - ${escapeHtml(docItem.title)}</title>
-                <style>
-                    @page { size: A4 portrait; margin: 16mm; }
-                    * { box-sizing: border-box; margin: 0; padding: 0; }
-                    body {
-                        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-                        color: #262626;
-                        font-size: 10pt;
-                        line-height: 1.5;
-                        -webkit-print-color-adjust: exact;
-                        print-color-adjust: exact;
-                    }
-                    .kop {
-                        display: flex;
-                        align-items: center;
-                        justify-content: space-between;
-                        border-bottom: 3px solid #8B0F14;
-                        padding-bottom: 12px;
-                        margin-bottom: 18px;
-                    }
-                    .kop-brand { display: flex; align-items: center; gap: 10px; }
-                    .kop-logo {
-                        width: 38px; height: 38px; border-radius: 8px;
-                        background: #8B0F14; color: #FFFFFF;
-                        display: flex; align-items: center; justify-content: center;
-                        font-weight: 800; font-size: 13pt;
-                    }
-                    .kop-title { font-size: 13pt; font-weight: 800; color: #262626; }
-                    .kop-sub { font-size: 8.5pt; color: #7F8C8D; }
-                    .kop-meta { text-align: right; font-size: 8.5pt; color: #525252; }
-
-                    .banner {
-                        background: #F9FAFB;
-                        border: 1px solid #E5E7EB;
-                        border-left: 4px solid #8B0F14;
-                        border-radius: 6px;
-                        padding: 12px 14px;
-                        margin-bottom: 18px;
-                    }
-                    .banner h1 { font-size: 12pt; font-weight: 800; color: #262626; }
-                    .banner p { font-size: 8.5pt; color: #7F8C8D; margin-top: 2px; }
-
-                    table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
-                    td {
-                        padding: 9px 10px;
-                        border: 1px solid #E5E7EB;
-                        vertical-align: top;
-                        font-size: 9.5pt;
-                    }
-                    td.label {
-                        width: 32%;
-                        background: #F9FAFB;
-                        font-weight: 700;
-                        color: #525252;
-                    }
-                    .mono { font-family: Consolas, 'Courier New', monospace; word-break: break-all; font-size: 8.5pt; }
-                    .badge-valid {
-                        display: inline-block;
-                        padding: 2px 10px;
-                        border-radius: 9999px;
-                        background: #EAF6EE;
-                        color: #1E8E3E;
-                        border: 1px solid #1E8E3E;
-                        font-weight: 700;
-                        font-size: 8.5pt;
-                    }
-                    .footer {
-                        margin-top: 24px;
-                        padding-top: 10px;
-                        border-top: 1px solid #E5E7EB;
-                        display: flex;
-                        justify-content: space-between;
-                        font-size: 8pt;
-                        color: #7F8C8D;
-                    }
-                </style>
-            </head>
-            <body>
-                <div class="kop">
-                    <div class="kop-brand">
-                        <div class="kop-logo">SV</div>
-                        <div>
-                            <div class="kop-title">SIVALDEN</div>
-                            <div class="kop-sub">Sistem Validasi Dokumen Elektronik · Pemerintah Kota Denpasar</div>
-                        </div>
-                    </div>
-                    <div class="kop-meta">
-                        <div><strong>Unit:</strong> ${escapeHtml(bidang)}</div>
-                        <div><strong>Dicetak:</strong> ${escapeHtml(printedAt)} WITA</div>
-                    </div>
-                </div>
-
-                <div class="banner">
-                    <h1>Sertifikat Bukti Penandatanganan Dokumen Elektronik</h1>
-                    <p>Dokumen telah terdaftar pada sistem SIVALDEN dengan sidik jari kriptografis SHA-256.</p>
-                </div>
-
-                <table>
-                    <tr>
-                        <td class="label">Judul Dokumen</td>
-                        <td><strong>${escapeHtml(docItem.title)}</strong></td>
-                    </tr>
-                    <tr>
-                        <td class="label">Kategori Bidang</td>
-                        <td>${escapeHtml(docItem.category)}</td>
-                    </tr>
-                    <tr>
-                        <td class="label">Berkas (${escapeHtml(extLabel)})</td>
-                        <td>${escapeHtml(docItem.file_name)} (${escapeHtml(docItem.file_size)})</td>
-                    </tr>
-                    <tr>
-                        <td class="label">Penandatangan & Unit Kerja</td>
-                        <td>${escapeHtml(displayName)} — ${escapeHtml(bidang)}</td>
-                    </tr>
-                    <tr>
-                        <td class="label">Waktu Penandatanganan</td>
-                        <td>${escapeHtml(docItem.signed_at)}</td>
-                    </tr>
-                    <tr>
-                        <td class="label">Status</td>
-                        <td><span class="badge-valid">${escapeHtml(docItem.status)}</span></td>
-                    </tr>
-                    <tr>
-                        <td class="label">Sidik Jari SHA-256</td>
-                        <td class="mono">${escapeHtml(docItem.sha256)}</td>
-                    </tr>
-                </table>
-
-                <div class="footer">
-                    <span>Verifikasi publik dapat dilakukan melalui portal resmi SIVALDEN.</span>
-                    <span>Dinas Komunikasi, Informatika dan Statistik Kota Denpasar</span>
-                </div>
-            </body>
-            </html>
-        `;
-
-        const iframe = document.createElement('iframe');
-        iframe.style.position = 'fixed';
-        iframe.style.right = '0';
-        iframe.style.bottom = '0';
-        iframe.style.width = '0';
-        iframe.style.height = '0';
-        iframe.style.border = '0';
-        document.body.appendChild(iframe);
-
-        const frameDoc = iframe.contentDocument || iframe.contentWindow?.document;
-        if (frameDoc) {
-            frameDoc.open();
-            frameDoc.write(printHtml);
-            frameDoc.close();
-        }
-
-        setToast({
-            id: Date.now(),
-            type: 'success',
-            message: 'Bukti penandatanganan digital siap dicetak atau disimpan sebagai PDF.',
-        });
-
-        window.setTimeout(() => {
-            iframe.contentWindow?.focus();
-            iframe.contentWindow?.print();
-            window.setTimeout(() => {
-                if (document.body.contains(iframe)) {
-                    document.body.removeChild(iframe);
-                }
-            }, 1500);
-        }, 250);
     };
 
     return (
@@ -1057,10 +550,7 @@ export default function SignDocumentIndex({
                                 }`}
                             >
                                 {toast.type === 'loading' ? (
-                                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <circle className="opacity-25" cx="12" cy="12" r="9" strokeWidth="3" />
-                                        <path className="opacity-75" strokeLinecap="round" strokeWidth="3" d="M21 12a9 9 0 00-9-9" />
-                                    </svg>
+                                    <LoadingSpinner className="h-4 w-4 text-[#8B0F14]" />
                                 ) : toast.type === 'error' ? (
                                     <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -1131,7 +621,10 @@ export default function SignDocumentIndex({
                                         Detail Tanda Tangan Digital
                                     </h3>
                                     <div className="mt-0.5 flex items-center gap-1.5">
-                                        <FileFormatBadge filename={selectedDocument.file_name} />
+                                        <FileFormatBadge
+                                            filename={selectedDocument.file_name}
+                                            extension={selectedDocument.file_extension}
+                                        />
                                         <p className="truncate text-[11px] text-[#7F8C8D]">
                                             {selectedDocument.file_name}
                                         </p>
@@ -1143,7 +636,7 @@ export default function SignDocumentIndex({
                                 type="button"
                                 onClick={() => setSelectedDocument(null)}
                                 aria-label="Tutup modal detail dokumen"
-                                className="rounded-lg p-1.5 text-[#7F8C8D] transition duration-200 hover:bg-[#F5F5F5] hover:text-[#262626] active:scale-95"
+                                className="rounded-lg p-1.5 text-[#7F8C8D] transition duration-200 hover:bg-[#F5F5F5] hover:text-[#262626]"
                             >
                                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -1152,6 +645,21 @@ export default function SignDocumentIndex({
                         </div>
 
                         <div className="mt-4 space-y-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 text-xs">
+                            <div className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] pb-2">
+                                <span className="shrink-0 text-[#7F8C8D]">Nomor Dokumen</span>
+                                {selectedDocument.document_number ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => handleCopyText(selectedDocument.document_number, 'Nomor Dokumen')}
+                                        title="Salin nomor dokumen"
+                                        className="inline-flex items-center gap-1.5 rounded bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-[#8B0F14] shadow-xs transition hover:bg-[#8B0F14] hover:text-white"
+                                    >
+                                        <span>{selectedDocument.document_number}</span>
+                                    </button>
+                                ) : (
+                                    <span className="text-[#7F8C8D]">Belum diterbitkan</span>
+                                )}
+                            </div>
                             <div className="flex items-start justify-between gap-3 border-b border-[#E5E7EB] pb-2">
                                 <span className="shrink-0 text-[#7F8C8D]">Judul Dokumen</span>
                                 <span className="text-right font-semibold text-[#262626]">
@@ -1165,16 +673,14 @@ export default function SignDocumentIndex({
                                 </span>
                             </div>
                             <div className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] pb-2">
-                                <span className="shrink-0 text-[#7F8C8D]">Berkas Dokumen</span>
-                                <span className="truncate font-medium text-[#262626]">
-                                    {selectedDocument.file_name} ({selectedDocument.file_size})
+                                <span className="shrink-0 text-[#7F8C8D]">Cakupan Unit Konten</span>
+                                <span className="font-semibold text-[#262626]">
+                                    {selectedDocument.unit_summary}
                                 </span>
                             </div>
                             <div className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] pb-2">
                                 <span className="shrink-0 text-[#7F8C8D]">Penandatangan</span>
-                                <span className="font-semibold text-[#262626]">
-                                    {displayName}
-                                </span>
+                                <span className="font-semibold text-[#262626]">{displayName}</span>
                             </div>
                             <div className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] pb-2">
                                 <span className="shrink-0 text-[#7F8C8D]">Waktu Sign</span>
@@ -1186,61 +692,83 @@ export default function SignDocumentIndex({
                             </div>
                         </div>
 
-                        {/* Kotak Sidik Jari SHA-256 */}
-                        <div className="mt-4 rounded-xl border border-[#8B0F14]/20 bg-[#FCEBEC]/45 p-3.5">
-                            <div className="flex items-center justify-between gap-2">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#8B0F14]">
-                                    Sidik Jari Kriptografis (SHA-256)
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => handleCopyText(selectedDocument.sha256, 'Hash SHA-256')}
-                                    className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[10px] font-semibold text-[#8B0F14] shadow-xs transition hover:bg-[#8B0F14] hover:text-white active:scale-95"
-                                >
-                                    <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                    </svg>
-                                    Salin Hash
-                                </button>
+                        {selectedDocument.error_message && (
+                            <div className="mt-4 rounded-xl border border-[#D92020]/25 bg-[#FCEBEC]/60 p-3.5 text-xs text-[#8B0F14]">
+                                <p className="font-bold">Keterangan Kegagalan:</p>
+                                <p className="mt-1 leading-relaxed">{selectedDocument.error_message}</p>
                             </div>
-                            <p className="mt-2 break-all rounded-lg border border-[#8B0F14]/15 bg-white p-2.5 font-mono text-[11px] leading-relaxed text-[#262626]">
-                                {selectedDocument.sha256}
-                            </p>
-                        </div>
+                        )}
+
+                        {selectedDocument.sha256 && (
+                            <div className="mt-4 rounded-xl border border-[#8B0F14]/20 bg-[#FCEBEC]/45 p-3.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#8B0F14]">
+                                        Sidik Jari Konten Kanonik (SHA-256)
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleCopyText(selectedDocument.sha256, 'Sidik Jari SHA-256')}
+                                        className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-[10px] font-semibold text-[#8B0F14] shadow-xs transition hover:bg-[#8B0F14] hover:text-white"
+                                    >
+                                        Salin Hash
+                                    </button>
+                                </div>
+                                <p className="mt-2 break-all rounded-lg border border-[#8B0F14]/15 bg-white p-2.5 font-mono text-[11px] leading-relaxed text-[#262626]">
+                                    {selectedDocument.sha256}
+                                </p>
+                                <p className="mt-1.5 text-[10px] text-[#7F8C8D]">
+                                    Dihitung dari konten teks ternormalisasi ({selectedDocument.unit_summary}) sehingga tahan terhadap perubahan metadata saat disimpan ulang.
+                                </p>
+                            </div>
+                        )}
+
+                        {selectedDocument.status === 'Valid' && !selectedDocument.can_download && (
+                            <div className="mt-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-2.5 text-[11px] text-[#7F8C8D]">
+                                Berkas unduhan sementara sudah dihapus otomatis oleh sistem setelah melewati masa simpan 24 jam. Gunakan nomor dokumen atau hash SHA-256 di atas untuk verifikasi.
+                            </div>
+                        )}
 
                         <div className="mt-5 flex flex-col gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:items-center sm:justify-between">
-                            <Link
-                                href="/validasi"
-                                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#8B0F14]/25 bg-[#FCEBEC]/50 px-4 py-2 text-xs font-semibold text-[#8B0F14] transition hover:bg-[#8B0F14] hover:text-white active:scale-95"
-                            >
-                                Cek di Portal Validasi
-                            </Link>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {selectedDocument.can_download && (
+                                    <a
+                                        href={route('employee.sign-document.download', selectedDocument.id)}
+                                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#8B0F14] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F]"
+                                    >
+                                        <DownloadIcon className="h-3.5 w-3.5" />
+                                        Unduh Dokumen
+                                    </a>
+                                )}
 
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                                <button
-                                    type="button"
-                                    onClick={() => setSelectedDocument(null)}
-                                    className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] active:scale-95"
+                                <Link
+                                    href="/validasi"
+                                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#8B0F14]/25 bg-[#FCEBEC]/50 px-4 py-2 text-xs font-semibold text-[#8B0F14] transition hover:bg-[#8B0F14] hover:text-white"
                                 >
-                                    Tutup
-                                </button>
+                                    Cek di Portal Validasi
+                                </Link>
                             </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setSelectedDocument(null)}
+                                className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5]"
+                            >
+                                Tutup
+                            </button>
                         </div>
                     </div>
                 )}
             </AnimatedModal>
 
             <div className="w-full min-w-0">
-                {/* Header Halaman */}
                 <div className={glideTransitionClass}>
                     <PageHeader
                         title="Sign Dokumen Digital"
-                        description={`Unggah hingga ${MAX_BATCH_FILES} dokumen (PDF, CSV, XLSX) sekaligus pada ${bidang} untuk penerbitan sidik jari SHA-256 dan tanda tangan elektronik.`}
+                        description={`Unggah hingga ${MAX_BATCH_FILES} dokumen (PDF, Word DOCX, Excel XLSX, CSV) sekaligus pada ${bidang} untuk penerbitan nomor unik dokumen dan tanda tangan elektronik Ed25519.`}
                     />
                 </div>
 
                 <div className={glideTransitionClass}>
-                    {/* Metric Cards Ringkasan dengan Animasi Count-Up dari 0 */}
                     <StatCardGrid variant="dashboard" className="mt-5 grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                         <StatCard
                             label="Total Dokumen Anda"
@@ -1252,7 +780,7 @@ export default function SignDocumentIndex({
                         <StatCard
                             label="Dokumen Valid"
                             value={Number(statsSummary.valid)}
-                            detail="SHA-256 & signature aktif"
+                            detail="Nomor unik & signature Ed25519 aktif"
                             icon={<Icon name="check" className="h-5 w-5 sm:h-6 sm:w-6" />}
                             tone="green"
                         />
@@ -1267,18 +795,17 @@ export default function SignDocumentIndex({
                         </div>
                     </StatCardGrid>
 
-                    {/* SECTION UTAMA: CARD SIGN LEBAR (KIRI) + PANEL ANTREAN COMPACT (KANAN) */}
+                    {/* SECTION UTAMA */}
                     <section className="mt-5 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[minmax(0,1.72fr)_minmax(265px,0.78fr)] xl:grid-cols-[minmax(0,1.95fr)_minmax(285px,0.75fr)]">
-                        {/* KIRI: CARD UNGGAH & TOMBOL SIGN (LEBAR & LUAS) */}
-                        <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-6">
+                        {/* KIRI: FORM UNGGAH */}
+                        <div className="flex min-w-0 flex-col justify-between rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm sm:p-6">
                             <div>
                                 <PanelHeader
                                     title="Unggah & Tandatangani Dokumen"
-                                    subtitle="Pilih kategori lalu unggah berkas PDF, CSV, atau XLSX. Hash SHA-256 dihitung saat tombol Sign diklik."
+                                    subtitle="Pilih kategori bidang lalu unggah berkas PDF, Word (.docx), Excel (.xlsx), atau CSV (.csv). Setiap berkas diproses di antrean server untuk penerbitan nomor unik."
                                 />
 
                                 <form id="sign-batch-form" onSubmit={handleSignSubmit} className="mt-4 space-y-4">
-                                    {/* Kategori Dokumen */}
                                     <div>
                                         <label
                                             htmlFor="doc-category"
@@ -1288,24 +815,32 @@ export default function SignDocumentIndex({
                                         </label>
                                         <select
                                             id="doc-category"
-                                            value={selectedCategory}
-                                            onChange={(e) => setSelectedCategory(e.target.value)}
-                                            disabled={isSubmitting}
+                                            value={selectedCategoryId}
+                                            onChange={(e) => setSelectedCategoryId(e.target.value)}
+                                            disabled={isSubmitting || categories.length === 0}
                                             className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs text-[#262626] outline-none transition focus:border-[#8B0F14] disabled:opacity-60"
                                         >
-                                            {categoryOptions.map((cat) => (
-                                                <option key={cat.id} value={cat.name}>
-                                                    {cat.name}
-                                                </option>
-                                            ))}
+                                            {categories.length === 0 ? (
+                                                <option value="">Belum ada kategori aktif pada {bidang}</option>
+                                            ) : (
+                                                categories.map((cat) => (
+                                                    <option key={cat.id} value={cat.id}>
+                                                        {cat.name}
+                                                    </option>
+                                                ))
+                                            )}
                                         </select>
+                                        {formErrors.category_id && (
+                                            <p className="mt-1 text-[11px] font-medium text-[#D92020]">
+                                                {formErrors.category_id}
+                                            </p>
+                                        )}
                                     </div>
 
-                                    {/* Dropzone Batch Upload PDF, CSV, XLSX */}
                                     <div>
                                         <div className="flex items-center justify-between gap-2">
                                             <label className="block font-montserrat text-xs font-bold text-[#262626]">
-                                                Berkas Dokumen (PDF, CSV, XLSX) <span className="text-[#D92020]">*</span>
+                                                Berkas Dokumen (PDF, DOCX, XLSX, CSV) <span className="text-[#D92020]">*</span>
                                             </label>
                                             <span className="text-[11px] font-semibold text-[#8B0F14]">
                                                 Maks. {MAX_BATCH_FILES} berkas · 10 MB/file
@@ -1321,9 +856,7 @@ export default function SignDocumentIndex({
                                             onDrop={(e) => {
                                                 e.preventDefault();
                                                 setIsDragging(false);
-                                                if (!isSubmitting) {
-                                                    handleAddFiles(e.dataTransfer?.files);
-                                                }
+                                                if (!isSubmitting) handleAddFiles(e.dataTransfer?.files);
                                             }}
                                             onClick={() => {
                                                 if (!isSubmitting && queuedFiles.length < MAX_BATCH_FILES) {
@@ -1344,14 +877,14 @@ export default function SignDocumentIndex({
                                                     : formErrors.files
                                                       ? 'border-[#D92020] bg-[#FCEBEC]/20'
                                                       : queuedFiles.length > 0
-                                                        ? 'border-[#1E8E3E]/45 bg-[#E6F4EA]/20 hover:border-[#8B0F14] hover:bg-[#FCEBEC]/20'
+                                                        ? 'border-[#1E8E3E]/45 bg-[#E6F4EA]/20 hover:border-[#8B0F14]'
                                                         : 'border-[#D1D5DB] bg-[#F9FAFB] hover:border-[#8B0F14] hover:bg-[#FCEBEC]/25'
                                             }`}
                                         >
                                             <input
                                                 ref={fileInputRef}
                                                 type="file"
-                                                accept=".pdf,.csv,.xlsx,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                                accept=".pdf,.docx,.xlsx,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,application/vnd.ms-excel"
                                                 multiple
                                                 disabled={isSubmitting}
                                                 className="hidden"
@@ -1369,37 +902,33 @@ export default function SignDocumentIndex({
                                                 </p>
                                                 <p className="mt-1 text-[11px] text-[#7F8C8D]">
                                                     Mendukung <strong className="text-[#525252]">PDF</strong>,{' '}
-                                                    <strong className="text-[#525252]">CSV</strong>, dan{' '}
-                                                    <strong className="text-[#525252]">XLSX</strong> hingga {MAX_BATCH_FILES} berkas sekaligus.
+                                                    <strong className="text-[#525252]">Word (.docx)</strong>,{' '}
+                                                    <strong className="text-[#525252]">Excel (.xlsx)</strong>, dan{' '}
+                                                    <strong className="text-[#525252]">CSV</strong> hingga {MAX_BATCH_FILES} berkas sekaligus.
                                                 </p>
                                             </div>
                                         </div>
 
                                         {formErrors.files && (
-                                            <p className="mt-1.5 text-[11px] font-medium text-[#D92020]">
-                                                {formErrors.files}
-                                            </p>
+                                            <p className="mt-1.5 text-[11px] font-medium text-[#D92020]">{formErrors.files}</p>
                                         )}
                                         {formErrors.titles && (
-                                            <p className="mt-1.5 text-[11px] font-medium text-[#D92020]">
-                                                {formErrors.titles}
-                                            </p>
+                                            <p className="mt-1.5 text-[11px] font-medium text-[#D92020]">{formErrors.titles}</p>
                                         )}
                                     </div>
                                 </form>
                             </div>
 
-                            {/* Footer Aksi + Indikator Garis Loading 0 -> 100 (Tanpa Angka) */}
                             <div className="mt-5 border-t border-[#E5E7EB] pt-4">
                                 {isSubmitting && (
                                     <div
                                         role="progressbar"
-                                        aria-label="Memproses tanda tangan dokumen"
+                                        aria-label="Mengunggah dokumen ke antrean"
                                         className="mb-3.5 h-1.5 w-full overflow-hidden rounded-full bg-[#FCEBEC]"
                                     >
                                         <div
-                                            style={{ width: `${signProgress}%` }}
-                                            className="h-full rounded-full bg-gradient-to-r from-[#8B0F14] via-[#B8141B] to-[#E6001A] transition-[width] duration-300 ease-out motion-reduce:transition-none"
+                                            style={{ width: `${uploadProgress}%` }}
+                                            className="h-full rounded-full bg-gradient-to-r from-[#8B0F14] via-[#B8141B] to-[#E6001A] transition-[width] duration-300 ease-out"
                                         />
                                     </div>
                                 )}
@@ -1409,7 +938,7 @@ export default function SignDocumentIndex({
                                         type="button"
                                         onClick={handleResetForm}
                                         disabled={isSubmitting || queuedFiles.length === 0}
-                                        className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                                        className="w-full rounded-lg border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-semibold text-[#525252] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                                     >
                                         Reset Antrean
                                     </button>
@@ -1417,25 +946,20 @@ export default function SignDocumentIndex({
                                     <button
                                         type="submit"
                                         form="sign-batch-form"
-                                        disabled={isSubmitting || isPreparingFiles}
-                                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                                        disabled={isSubmitting || categories.length === 0}
+                                        className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#8B0F14] px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
                                     >
                                         {isSubmitting ? (
                                             <>
                                                 <LoadingSpinner />
-                                                Memproses Tanda Tangan...
-                                            </>
-                                        ) : isPreparingFiles ? (
-                                            <>
-                                                <LoadingSpinner />
-                                                Menyiapkan Berkas...
+                                                Mengunggah ke Antrean...
                                             </>
                                         ) : (
                                             <>
                                                 <Icon name="shield" size={16} />
                                                 {queuedFiles.length > 1
                                                     ? `Sign ${queuedFiles.length} Dokumen Sekaligus`
-                                                    : 'Sign & Terbitkan Validasi'}
+                                                    : 'Sign & Terbitkan Nomor Dokumen'}
                                             </>
                                         )}
                                     </button>
@@ -1443,21 +967,17 @@ export default function SignDocumentIndex({
                             </div>
                         </div>
 
-                        {/* KANAN: PANEL ANTREAN DOKUMEN COMPACT DENGAN INDIKATOR JUDUL AUTO-DETECT */}
-                        <div className="flex min-w-0 flex-col rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-5">
+                        {/* KANAN: PANEL ANTREAN UPLOAD */}
+                        <div className="flex min-w-0 flex-col rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm sm:p-5">
                             <div className="flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                     <h3 className="font-montserrat text-sm font-bold text-[#262626]">
-                                        Antrean Dokumen
+                                        Antrean Unggah
                                     </h3>
                                     <p className="mt-0.5 text-[11px] leading-4 text-[#7F8C8D]">
-                                        {isPreparingFiles
-                                            ? 'Memuat & mendeteksi judul dari nama berkas...'
-                                            : isSubmitting
-                                              ? 'Menghitung SHA-256 & tanda tangan...'
-                                              : queuedFiles.length > 0
-                                                ? 'Judul otomatis dari nama berkas — klik judul untuk mengubah.'
-                                                : 'Siap dihitung SHA-256 & sign.'}
+                                        {queuedFiles.length > 0
+                                            ? 'Judul terisi otomatis dari nama berkas — ubah jika diperlukan.'
+                                            : 'Berkas terpilih akan diproses 1 per 1 oleh worker.'}
                                     </p>
                                 </div>
 
@@ -1483,139 +1003,63 @@ export default function SignDocumentIndex({
                                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#7F8C8D] shadow-xs">
                                         <Icon name="document" size={18} />
                                     </div>
-                                    <p className="mt-2 text-xs font-semibold text-[#262626]">
-                                        Antrean kosong
-                                    </p>
+                                    <p className="mt-2 text-xs font-semibold text-[#262626]">Antrean kosong</p>
                                     <p className="mt-1 text-[11px] leading-4 text-[#7F8C8D]">
-                                        Pilih berkas <strong className="text-[#525252]">PDF, CSV, XLSX</strong> di panel kiri (maks. 10 berkas).
+                                        Pilih berkas <strong className="text-[#525252]">PDF, DOCX, XLSX, CSV</strong> di panel kiri (maks. 10 berkas).
                                     </p>
                                 </div>
                             ) : (
                                 <div className="mt-3.5 flex flex-1 flex-col justify-between gap-2.5">
                                     <div className="max-h-[296px] space-y-2.5 overflow-y-auto overscroll-contain pr-0.5">
                                         {queuedFiles.map((item, idx) => {
-                                            const itemLoading = item.stage === 'preparing' || item.stage === 'signing';
-                                            const itemDone = item.stage === 'done';
-                                            const isEditable = !isSubmitting && item.stage !== 'preparing';
                                             const isDefaultTitle = item.title.trim() === item.defaultTitle;
 
                                             return (
                                                 <div
                                                     key={item.id}
-                                                    className={`rounded-xl border p-2.5 transition-colors ${
-                                                        item.stage === 'preparing'
-                                                            ? 'border-[#8B0F14]/25 bg-[#FCEBEC]/20'
-                                                            : item.stage === 'signing'
-                                                              ? 'border-[#8B0F14]/45 bg-[#FCEBEC]/35'
-                                                              : itemDone
-                                                                ? 'border-[#1E8E3E]/35 bg-[#E6F4EA]/25'
-                                                                : 'border-[#E5E7EB] bg-[#F9FAFB] hover:border-[#8B0F14]/30 hover:bg-white'
-                                                    }`}
+                                                    className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-2.5 transition-colors hover:border-[#8B0F14]/30 hover:bg-white"
                                                 >
                                                     <div className="flex items-start justify-between gap-2">
-                                                        {itemLoading ? (
-                                                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#FCEBEC]">
-                                                                <LoadingSpinner className="h-3 w-3 text-[#8B0F14]" />
-                                                            </span>
-                                                        ) : itemDone ? (
-                                                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#E6F4EA] text-[#1E8E3E]">
-                                                                <Icon name="check" size={12} />
-                                                            </span>
-                                                        ) : (
-                                                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#FCEBEC] font-montserrat text-[10px] font-bold text-[#8B0F14]">
-                                                                {idx + 1}
-                                                            </span>
-                                                        )}
+                                                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#FCEBEC] font-montserrat text-[10px] font-bold text-[#8B0F14]">
+                                                            {idx + 1}
+                                                        </span>
 
                                                         <div className="min-w-0 flex-1 space-y-1">
-                                                            {/* Penanda bahwa judul masih default deteksi sistem dari nama file */}
                                                             <div className="flex items-center justify-between gap-1.5">
                                                                 {isDefaultTitle ? (
-                                                                    <span
-                                                                        title="Judul ini dideteksi otomatis oleh sistem dari nama berkas. Klik kolom di bawah untuk mengubah."
-                                                                        className="inline-flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9.5px] font-semibold text-[#92400E]"
-                                                                    >
+                                                                    <span className="text-[9.5px] font-medium text-[#7F8C8D]">
+                                                                        Judul otomatis
                                                                     </span>
                                                                 ) : (
-                                                                    <span className="inline-flex min-w-0 items-center gap-1 rounded bg-[#E6F4EA] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#1E8E3E]">
-                                                                        <svg className="h-2.5 w-2.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                                                                        </svg>
-                                                                        <span className="truncate">Judul disesuaikan</span>
+                                                                    <span className="rounded bg-[#E6F4EA] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#1E8E3E]">
+                                                                        Judul disesuaikan
                                                                     </span>
                                                                 )}
 
-                                                                {isEditable && (
-                                                                    isDefaultTitle ? (
-                                                                        <span className="shrink-0 text-[9.5px] font-medium text-[#8B0F14]">
-                                                                            Klik untuk ubah
-                                                                        </span>
-                                                                    ) : (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => handleResetQueuedTitle(item.id)}
-                                                                            title="Kembalikan judul ke deteksi otomatis nama berkas"
-                                                                            className="shrink-0 text-[9.5px] font-semibold text-[#7F8C8D] underline transition hover:text-[#8B0F14]"
-                                                                        >
-                                                                            Reset default
-                                                                        </button>
-                                                                    )
+                                                                {!isSubmitting && !isDefaultTitle && (
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => handleResetQueuedTitle(item.id)}
+                                                                        className="shrink-0 text-[9.5px] font-semibold text-[#7F8C8D] underline hover:text-[#8B0F14]"
+                                                                    >
+                                                                        Reset default
+                                                                    </button>
                                                                 )}
                                                             </div>
 
-                                                            {/* Input Judul Dokumen dengan Ikon Edit */}
-                                                            <div className="relative">
-                                                                <input
-                                                                    type="text"
-                                                                    value={item.title}
-                                                                    disabled={!isEditable}
-                                                                    aria-label={`Judul dokumen untuk ${item.file.name}`}
-                                                                    onChange={(e) => handleUpdateQueuedTitle(item.id, e.target.value)}
-                                                                    placeholder="Masukkan judul dokumen..."
-                                                                    className={`w-full rounded border bg-white py-1 pl-2 pr-6 text-[11px] font-semibold text-[#262626] outline-none transition focus:border-solid focus:border-[#8B0F14] disabled:bg-[#F9FAFB] disabled:text-[#7F8C8D] ${
-                                                                        isDefaultTitle && isEditable
-                                                                            ? 'border-dashed border-[#8B0F14]/40'
-                                                                            : 'border-solid border-[#E5E7EB]'
-                                                                    }`}
-                                                                />
-                                                                {isEditable && (
-                                                                    <svg
-                                                                        aria-hidden="true"
-                                                                        className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-[#9CA3AF]"
-                                                                        fill="none"
-                                                                        viewBox="0 0 24 24"
-                                                                        stroke="currentColor"
-                                                                        strokeWidth={2}
-                                                                    >
-                                                                        <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
-                                                                    </svg>
-                                                                )}
-                                                            </div>
+                                                            <input
+                                                                type="text"
+                                                                value={item.title}
+                                                                disabled={isSubmitting}
+                                                                onChange={(e) => handleUpdateQueuedTitle(item.id, e.target.value)}
+                                                                placeholder="Masukkan judul dokumen..."
+                                                                className="w-full rounded border border-[#E5E7EB] bg-white px-2 py-1 text-[11px] font-semibold text-[#262626] outline-none transition focus:border-[#8B0F14]"
+                                                            />
 
-                                                            <div className="flex items-center justify-between gap-1 text-[10px] text-[#7F8C8D]">
-                                                                <div className="flex min-w-0 items-center gap-1">
-                                                                    <FileFormatBadge filename={item.file.name} />
-                                                                    <span className="min-w-0 truncate">{item.file.name}</span>
-                                                                    <span className="shrink-0">· {formatBytes(item.file.size)}</span>
-                                                                </div>
-
-                                                                {item.stage === 'preparing' ? (
-                                                                    <span className="shrink-0 font-semibold text-[#8B0F14]">
-                                                                        Memuat...
-                                                                    </span>
-                                                                ) : item.stage === 'signing' ? (
-                                                                    <span className="shrink-0 font-semibold text-[#8B0F14]">
-                                                                        Signing...
-                                                                    </span>
-                                                                ) : itemDone ? (
-                                                                    <span className="shrink-0 font-semibold text-[#1E8E3E]">
-                                                                        Selesai
-                                                                    </span>
-                                                                ) : (
-                                                                    <span className="shrink-0 font-semibold text-[#1E8E3E]">
-                                                                        Siap
-                                                                    </span>
-                                                                )}
+                                                            <div className="flex items-center gap-1 text-[10px] text-[#7F8C8D]">
+                                                                <FileFormatBadge filename={item.file.name} />
+                                                                <span className="min-w-0 truncate">{item.file.name}</span>
+                                                                <span className="shrink-0">· {formatBytes(item.file.size)}</span>
                                                             </div>
                                                         </div>
 
@@ -1624,7 +1068,6 @@ export default function SignDocumentIndex({
                                                             disabled={isSubmitting}
                                                             onClick={() => handleRemoveQueuedFile(item.id)}
                                                             aria-label={`Hapus ${item.file.name}`}
-                                                            title="Hapus dari antrean"
                                                             className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-[#E5E7EB] bg-white text-[#7F8C8D] transition hover:border-[#D92020]/30 hover:bg-[#FCEBEC] hover:text-[#D92020] disabled:opacity-40"
                                                         >
                                                             <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1632,25 +1075,15 @@ export default function SignDocumentIndex({
                                                             </svg>
                                                         </button>
                                                     </div>
-
-                                                    {/* Garis indikator loading per berkas (0 - 100 tanpa angka) */}
-                                                    {itemLoading && (
-                                                        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#FCEBEC]">
-                                                            <div
-                                                                style={{ width: `${item.progress}%` }}
-                                                                className="h-full rounded-full bg-gradient-to-r from-[#8B0F14] to-[#D92020] transition-[width] duration-150 ease-out motion-reduce:transition-none"
-                                                            />
-                                                        </div>
-                                                    )}
                                                 </div>
                                             );
                                         })}
                                     </div>
 
                                     <div className="flex items-center justify-between border-t border-[#E5E7EB] pt-2 text-[10px] text-[#7F8C8D]">
-                                        <span>Status antrean</span>
+                                        <span>Total antrean</span>
                                         <span className="font-semibold text-[#262626]">
-                                            {readyFilesCount} dari {queuedFiles.length} berkas siap
+                                            {queuedFiles.length} berkas siap diunggah
                                         </span>
                                     </div>
                                 </div>
@@ -1658,46 +1091,41 @@ export default function SignDocumentIndex({
                         </div>
                     </section>
 
-                    {/* TABEL RIWAYAT DOKUMEN YANG DITANDATANGANI */}
+                    {/* TABEL RIWAYAT DOKUMEN */}
                     <section className="mt-6 min-w-0 overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm">
-                        {/* Header Kontrol: Pencarian, Filter Status & Refresh */}
                         <div className="flex flex-col gap-4 border-b border-[#E5E7EB] p-4 lg:flex-row lg:items-center lg:justify-between lg:px-6">
                             <div className="min-w-0">
-                                <h3 className="font-montserrat text-base font-bold text-[#262626]">
-                                    Riwayat Dokumen Ditandatangani
-                                </h3>
+                                <div className="flex items-center gap-2">
+                                    <h3 className="font-montserrat text-base font-bold text-[#262626]">
+                                        Riwayat Dokumen Ditandatangani
+                                    </h3>
+                                    {hasPendingDocuments && (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-[#FCEBEC] px-2.5 py-0.5 text-[10px] font-semibold text-[#8B0F14]">
+                                            <LoadingSpinner className="h-2.5 w-2.5 text-[#8B0F14]" />
+                                            Worker memproses...
+                                        </span>
+                                    )}
+                                </div>
                                 <p className="mt-0.5 text-xs text-[#7F8C8D]">
                                     Daftar dokumen yang telah Anda proses pada {bidang}.
                                 </p>
                             </div>
 
                             <div className="flex w-full flex-col gap-2.5 sm:flex-row sm:items-center lg:w-auto">
-                                {/* Input Pencarian */}
                                 <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-initial">
-                                    <svg
-                                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9CA3AF]"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                        stroke="currentColor"
-                                        strokeWidth={2}
-                                    >
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                    </svg>
                                     <input
                                         type="text"
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
-                                        placeholder="Cari judul, nama berkas, hash..."
-                                        className="w-full rounded-lg border border-[#E5E7EB] bg-white py-2 pl-9 pr-3 text-xs text-[#262626] outline-none transition focus:border-[#8B0F14]"
+                                        placeholder="Cari nomor dokumen, judul, berkas..."
+                                        className="w-full rounded-lg border border-[#E5E7EB] bg-white py-2 pl-3 pr-3 text-xs text-[#262626] outline-none transition focus:border-[#8B0F14]"
                                     />
                                 </div>
 
-                                {/* Filter Status & Refresh */}
                                 <div className="flex items-center gap-2">
                                     <select
                                         value={statusFilter}
                                         onChange={(e) => setStatusFilter(e.target.value)}
-                                        aria-label="Filter status dokumen"
                                         className="w-full rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-[#262626] outline-none transition focus:border-[#8B0F14] sm:w-auto"
                                     >
                                         {STATUS_FILTER_OPTIONS.map((opt) => (
@@ -1712,7 +1140,7 @@ export default function SignDocumentIndex({
                                         onClick={handleRefreshDocuments}
                                         disabled={isRefreshing}
                                         title="Muat ulang daftar dokumen"
-                                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#7F8C8D] shadow-sm transition hover:bg-[#F5F5F5] hover:text-[#262626] active:scale-95 disabled:opacity-50"
+                                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E5E7EB] bg-white text-[#7F8C8D] shadow-sm transition hover:bg-[#F5F5F5] hover:text-[#262626] disabled:opacity-50"
                                     >
                                         <svg
                                             className={`h-4 w-4 ${isRefreshing ? 'animate-spin text-[#8B0F14]' : ''}`}
@@ -1728,62 +1156,14 @@ export default function SignDocumentIndex({
                             </div>
                         </div>
 
-                        {/* TAMPILAN MOBILE */}
-                        <div className="divide-y divide-[#E5E7EB] md:hidden">
-                            {paginatedDocuments.length > 0 ? (
-                                paginatedDocuments.map((doc) => (
-                                    <article
-                                        key={doc.id}
-                                        className="space-y-2.5 p-4 transition-colors duration-150 hover:bg-[#FCEBEC]/20"
-                                    >
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div className="min-w-0">
-                                                <p className="break-words text-xs font-bold text-[#262626]">
-                                                    {doc.title}
-                                                </p>
-                                                <div className="mt-1 flex items-center gap-1.5 text-[10px] text-[#7F8C8D]">
-                                                    <FileFormatBadge filename={doc.file_name} />
-                                                    <span className="truncate">
-                                                        {doc.file_name} ({doc.file_size})
-                                                    </span>
-                                                </div>
-                                            </div>
-                                            <StatusBadge status={doc.status} />
-                                        </div>
-
-                                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#7F8C8D]">
-                                            <span>{doc.category} · {doc.signed_at}</span>
-                                        </div>
-
-                                        <div className="flex items-center justify-between gap-2 border-t border-[#F0F1F2] pt-2">
-                                            <span className="truncate font-mono text-[10px] text-[#7F8C8D]">
-                                                SHA-256: {doc.sha256.slice(0, 16)}...
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => setSelectedDocument(doc)}
-                                                className="shrink-0 rounded-md bg-[#FCEBEC] px-2.5 py-1 text-[10px] font-semibold text-[#8B0F14] transition hover:bg-[#8B0F14] hover:text-white"
-                                            >
-                                                Detail Bukti
-                                            </button>
-                                        </div>
-                                    </article>
-                                ))
-                            ) : (
-                                <div className="px-6 py-10 text-center text-xs text-[#7F8C8D]">
-                                    Tidak ada dokumen yang sesuai dengan filter pencarian.
-                                </div>
-                            )}
-                        </div>
-
                         {/* TAMPILAN DESKTOP */}
                         <div className="hidden overflow-x-auto md:block">
-                            <table className="w-full min-w-[760px] text-left text-xs">
+                            <table className="w-full min-w-[820px] text-left text-xs">
                                 <thead className="bg-[#F9FAFB] font-montserrat text-[10px] font-bold uppercase tracking-wider text-[#7F8C8D]">
                                     <tr>
-                                        <th className="px-5 py-3">Judul & Berkas Dokumen</th>
+                                        <th className="px-5 py-3">Nomor & Judul Dokumen</th>
                                         <th className="px-5 py-3">Kategori</th>
-                                        <th className="px-5 py-3">Hash SHA-256</th>
+                                        <th className="px-5 py-3">Sidik Jari Konten</th>
                                         <th className="px-5 py-3">Waktu Sign</th>
                                         <th className="px-5 py-3">Status</th>
                                         <th className="px-5 py-3 text-right">Aksi</th>
@@ -1797,13 +1177,20 @@ export default function SignDocumentIndex({
                                                 className="transition-colors duration-150 hover:bg-[#FCEBEC]/25"
                                             >
                                                 <td className="px-5 py-3.5">
-                                                    <p className="font-semibold text-[#262626]">
-                                                        {doc.title}
-                                                    </p>
+                                                    {doc.document_number && (
+                                                        <p className="font-mono text-[10px] font-bold text-[#8B0F14]">
+                                                            {doc.document_number}
+                                                        </p>
+                                                    )}
+                                                    <p className="font-semibold text-[#262626]">{doc.title}</p>
                                                     <div className="mt-1 flex items-center gap-1.5 text-[10px] text-[#7F8C8D]">
-                                                        <FileFormatBadge filename={doc.file_name} />
+                                                        <FileFormatBadge
+                                                            filename={doc.file_name}
+                                                            extension={doc.file_extension}
+                                                        />
                                                         <span>
                                                             {doc.file_name} · {doc.file_size}
+                                                            {doc.unit_count > 0 ? ` · ${doc.unit_summary}` : ''}
                                                         </span>
                                                     </div>
                                                 </td>
@@ -1813,17 +1200,18 @@ export default function SignDocumentIndex({
                                                     </span>
                                                 </td>
                                                 <td className="px-5 py-3.5">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleCopyText(doc.sha256, 'Hash SHA-256')}
-                                                        title="Klik untuk menyalin hash lengkap"
-                                                        className="inline-flex items-center gap-1.5 rounded bg-[#F9FAFB] px-2 py-1 font-mono text-[10px] text-[#525252] transition hover:bg-[#FCEBEC] hover:text-[#8B0F14]"
-                                                    >
-                                                        <span>{doc.sha256.slice(0, 16)}...</span>
-                                                        <svg className="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                                            <path strokeLinecap="round" strokeLinejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                                                        </svg>
-                                                    </button>
+                                                    {doc.sha256 ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleCopyText(doc.sha256, 'Sidik Jari SHA-256')}
+                                                            title="Klik untuk menyalin sidik jari konten lengkap"
+                                                            className="inline-flex items-center gap-1.5 rounded bg-[#F9FAFB] px-2 py-1 font-mono text-[10px] text-[#525252] transition hover:bg-[#FCEBEC] hover:text-[#8B0F14]"
+                                                        >
+                                                            <span>{doc.sha256.slice(0, 16)}...</span>
+                                                        </button>
+                                                    ) : (
+                                                        <span className="text-[10px] text-[#9CA3AF]">-</span>
+                                                    )}
                                                 </td>
                                                 <td className="whitespace-nowrap px-5 py-3.5 text-[10px] text-[#7F8C8D]">
                                                     {doc.signed_at}
@@ -1832,13 +1220,25 @@ export default function SignDocumentIndex({
                                                     <StatusBadge status={doc.status} />
                                                 </td>
                                                 <td className="px-5 py-3.5 text-right">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => setSelectedDocument(doc)}
-                                                        className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#262626] transition hover:border-[#8B0F14] hover:bg-[#FCEBEC] hover:text-[#8B0F14] active:scale-95"
-                                                    >
-                                                        Detail
-                                                    </button>
+                                                    <div className="inline-flex items-center justify-end gap-1.5">
+                                                        {doc.can_download && (
+                                                            <a
+                                                                href={route('employee.sign-document.download', doc.id)}
+                                                                title="Unduh dokumen bertanda tangan"
+                                                                className="inline-flex items-center gap-1 rounded-lg bg-[#8B0F14] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#6B0A0F]"
+                                                            >
+                                                                <DownloadIcon className="h-3 w-3" />
+                                                                Unduh
+                                                            </a>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setSelectedDocument(doc)}
+                                                            className="inline-flex items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#262626] transition hover:border-[#8B0F14] hover:bg-[#FCEBEC] hover:text-[#8B0F14]"
+                                                        >
+                                                            Detail
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))
@@ -1853,7 +1253,63 @@ export default function SignDocumentIndex({
                             </table>
                         </div>
 
-                        {/* NAVIGASI PAGINASI */}
+                        {/* TAMPILAN MOBILE */}
+                        <div className="divide-y divide-[#E5E7EB] md:hidden">
+                            {paginatedDocuments.length > 0 ? (
+                                paginatedDocuments.map((doc) => (
+                                    <article key={doc.id} className="space-y-2.5 p-4">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0">
+                                                {doc.document_number && (
+                                                    <p className="font-mono text-[10px] font-bold text-[#8B0F14]">
+                                                        {doc.document_number}
+                                                    </p>
+                                                )}
+                                                <p className="break-words text-xs font-bold text-[#262626]">{doc.title}</p>
+                                                <div className="mt-1 flex items-center gap-1.5 text-[10px] text-[#7F8C8D]">
+                                                    <FileFormatBadge
+                                                        filename={doc.file_name}
+                                                        extension={doc.file_extension}
+                                                    />
+                                                    <span className="truncate">
+                                                        {doc.file_name} ({doc.file_size})
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <StatusBadge status={doc.status} />
+                                        </div>
+
+                                        <div className="flex items-center justify-between border-t border-[#F0F1F2] pt-2 text-[10px] text-[#7F8C8D]">
+                                            <span>{doc.category} · {doc.signed_at}</span>
+                                            <div className="flex items-center gap-1.5">
+                                                {doc.can_download && (
+                                                    <a
+                                                        href={route('employee.sign-document.download', doc.id)}
+                                                        className="inline-flex items-center gap-1 rounded-md bg-[#8B0F14] px-2.5 py-1 font-semibold text-white"
+                                                    >
+                                                        <DownloadIcon className="h-3 w-3" />
+                                                        Unduh
+                                                    </a>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setSelectedDocument(doc)}
+                                                    className="rounded-md bg-[#FCEBEC] px-2.5 py-1 font-semibold text-[#8B0F14]"
+                                                >
+                                                    Detail
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </article>
+                                ))
+                            ) : (
+                                <div className="px-6 py-10 text-center text-xs text-[#7F8C8D]">
+                                    Tidak ada dokumen yang sesuai dengan filter pencarian.
+                                </div>
+                            )}
+                        </div>
+
+                        {/* PAGINASI */}
                         <div className="flex flex-col gap-3 border-t border-[#E5E7EB] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                             <p className="text-center text-xs text-[#7F8C8D] sm:text-left">
                                 Menampilkan{' '}
@@ -1868,40 +1324,20 @@ export default function SignDocumentIndex({
                             </p>
 
                             {totalPages > 1 && (
-                                <div className="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end">
+                                <div className="flex items-center justify-end gap-1.5">
                                     <button
                                         type="button"
                                         onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
                                         disabled={currentPage === 1}
-                                        className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                                        className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] disabled:opacity-40"
                                     >
                                         Sebelumnya
                                     </button>
-
-                                    <span className="px-1 text-xs font-medium text-[#7F8C8D] sm:hidden">
-                                        Halaman {currentPage} / {totalPages}
-                                    </span>
-
-                                    {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
-                                        <button
-                                            key={page}
-                                            type="button"
-                                            onClick={() => setCurrentPage(page)}
-                                            className={`hidden h-8 min-w-[32px] rounded-lg text-xs font-semibold transition sm:inline-flex sm:items-center sm:justify-center ${
-                                                currentPage === page
-                                                    ? 'bg-[#8B0F14] text-white shadow-sm'
-                                                    : 'border border-[#E5E7EB] bg-white text-[#262626] hover:bg-[#F5F5F5]'
-                                            }`}
-                                        >
-                                            {page}
-                                        </button>
-                                    ))}
-
                                     <button
                                         type="button"
                                         onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
                                         disabled={currentPage === totalPages}
-                                        className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                                        className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] disabled:opacity-40"
                                     >
                                         Selanjutnya
                                     </button>
