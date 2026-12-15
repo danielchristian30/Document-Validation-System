@@ -277,9 +277,15 @@ class DocumentMetadataService
                 $xpath = new DOMXPath($dom);
                 $xpath->registerNamespace('dc', 'http://purl.org/dc/elements/1.1/');
                 $idNode = $xpath->query('//dc:identifier')->item(0);
-                if ($idNode !== null && trim($idNode->textContent) !== '') {
+                if (isset($map['SIVALDEN_DocumentNumber']) && $map['SIVALDEN_DocumentNumber'] !== '') {
                     return [
-                        'document_number' => trim($idNode->textContent),
+                        'document_number' => $map['SIVALDEN_DocumentNumber'],
+                        'file_hash'       => $map['SIVALDEN_CanonicalHash'] ?? null,
+                        'file_signature'  => $map['SIVALDEN_Signature'] ?? null,
+                        'signed_at'       => $map['SIVALDEN_SignedAt'] ?? null,
+                        'signer'          => $map['SIVALDEN_Signer'] ?? null,
+                        'bidang'          => $map['SIVALDEN_Bidang'] ?? null,
+                        'category'        => $map['SIVALDEN_Category'] ?? null,
                     ];
                 }
             }

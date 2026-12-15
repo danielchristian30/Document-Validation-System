@@ -11,11 +11,11 @@ class CleanupTempSigningFiles extends Command
 {
     protected $signature = 'sivalden:cleanup-temp-files';
 
-    protected $description = 'Hapus berkas sementara penandatanganan yang telah melewati batas TTL.';
+    protected $description = 'Hapus berkas sementara penandatanganan yang telah melewati batas TTL (3 hari).';
 
     public function handle(): int
     {
-        $ttlHours = max(1, (int) config('sivalden.signed_file_ttl_hours', 24));
+        $ttlHours = max(1, (int) config('sivalden.signed_file_ttl_hours', 72));
         $cutoff = now()->subHours($ttlHours);
         $cutoffTimestamp = $cutoff->getTimestamp();
         $disk = Storage::disk('local');
@@ -24,15 +24,18 @@ class CleanupTempSigningFiles extends Command
 
         Document::query()
             ->whereNotNull('temp_file_path')
+            ->where('temp_file_path', '!=', '')
             ->whereIn('status', ['signed', 'failed', 'revoked'])
             ->where('updated_at', '<=', $cutoff)
+            ->select(['id', 'temp_file_path'])
             ->chunkById(100, function (Collection $documents) use ($disk, &$deletedCount): void {
                 $cleanedIds = [];
 
                 /** @var Document $doc */
                 foreach ($documents as $doc) {
-                    if ($doc->temp_file_path && $disk->exists($doc->temp_file_path)) {
-                        $disk->delete($doc->temp_file_path);
+                    $path = (string) $doc->temp_file_path;
+                    if ($path !== '' && $disk->exists($path)) {
+                        $disk->delete($path);
                         $deletedCount++;
                     }
                     $cleanedIds[] = $doc->id;
@@ -45,14 +48,33 @@ class CleanupTempSigningFiles extends Command
                 }
             });
 
-        foreach ($disk->files('temp-signing') as $filePath) {
-            if ($disk->lastModified($filePath) <= $cutoffTimestamp) {
-                $disk->delete($filePath);
-                $deletedCount++;
+        
+        if ($disk->exists('temp-signing')) {
+            $activePaths = Document::query()
+                ->whereNotNull('temp_file_path')
+                ->where('temp_file_path', '!=', '')
+                ->pluck('temp_file_path')
+                ->flip()
+                ->all();
+
+            foreach ($disk->files('temp-signing') as $filePath) {
+                
+                if (str_starts_with(basename($filePath), '.')) {
+                    continue;
+                }
+
+                if (isset($activePaths[$filePath])) {
+                    continue;
+                }
+
+                if ($disk->lastModified($filePath) <= $cutoffTimestamp) {
+                    $disk->delete($filePath);
+                    $deletedCount++;
+                }
             }
         }
 
-        $this->info("Pembersihan selesai: {$deletedCount} berkas sementara dihapus.");
+        $this->info("Pembersihan selesai (TTL {$ttlHours} jam): {$deletedCount} berkas sementara dihapus.");
 
         return self::SUCCESS;
     }

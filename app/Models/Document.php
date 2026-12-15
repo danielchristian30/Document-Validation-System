@@ -17,6 +17,13 @@ class Document extends Model
 {
     use HasFactory, HasUuids, LogsActivity;
 
+    /**
+     * Konteks request asal (IP & User-Agent) saat diproses di background queue worker.
+     *
+     * @var array{ip: ?string, user_agent: ?string}|null
+     */
+    private static ?array $originRequestContext = null;
+
     protected $fillable = [
         'document_number',
         'category_id',
@@ -45,6 +52,18 @@ class Document extends Model
             'signed_at'  => 'datetime',
             'revoked_at' => 'datetime',
         ];
+    }
+
+    public static function setOriginRequestContext(?string $ip, ?string $userAgent): void
+    {
+        self::$originRequestContext = ($ip !== null || $userAgent !== null)
+            ? ['ip' => $ip, 'user_agent' => $userAgent]
+            : null;
+    }
+
+    public static function clearOriginRequestContext(): void
+    {
+        self::$originRequestContext = null;
     }
 
     public function category(): BelongsTo
@@ -92,6 +111,15 @@ class Document extends Model
     public function tapActivity(Activity $activity, string $eventName): void
     {
         $actor = Auth::user();
+
+        // Saat berjalan di queue worker (Auth::user() null), kaitkan causer ke pegawai pengunggah
+        if ($actor === null && in_array($this->status, ['signed', 'failed'], true)) {
+            $actor = $this->uploader;
+            if ($actor !== null && $activity->causer === null) {
+                $activity->causer()->associate($actor);
+            }
+        }
+
         $actorName = $actor?->name ?? $actor?->username ?? 'System';
         $docLabel = $this->document_number
             ? "{$this->name} ({$this->document_number})"
@@ -120,8 +148,19 @@ class Document extends Model
             default   => "{$actorName} melakukan aktivitas {$eventName} pada dokumen \"{$docLabel}\".",
         };
 
-        $activity->properties = $activity->properties->merge(
-            AuditLogger::requestMetadata()
-        );
+        $metadata = AuditLogger::requestMetadata();
+
+        if (self::$originRequestContext !== null) {
+            foreach (['ip', 'ip_address'] as $ipKey) {
+                if (array_key_exists($ipKey, $metadata) && self::$originRequestContext['ip'] !== null) {
+                    $metadata[$ipKey] = self::$originRequestContext['ip'];
+                }
+            }
+            if (array_key_exists('user_agent', $metadata) && self::$originRequestContext['user_agent'] !== null) {
+                $metadata['user_agent'] = self::$originRequestContext['user_agent'];
+            }
+        }
+
+        $activity->properties = $activity->properties->merge($metadata);
     }
 }

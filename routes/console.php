@@ -9,4 +9,11 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command(CleanupTempSigningFiles::class)->hourly();
+Schedule::command('sivalden:cleanup-temp-files')
+    ->hourly()
+    ->withoutOverlapping();
+
+Schedule::command('app:delete-expired-users')
+    ->dailyAt('01:00')
+    ->timezone('Asia/Makassar')
+    ->withoutOverlapping();

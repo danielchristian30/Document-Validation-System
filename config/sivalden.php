@@ -9,5 +9,5 @@ return [
         'public_cache_key' => 'sivalden:ed25519:public_key_pem',
     ],
 
-    'signed_file_ttl_hours' => (int) env('SIVALDEN_SIGNED_TTL_HOURS', 24),
+    'signed_file_ttl_hours' => (int) env('SIVALDEN_SIGNED_TTL_HOURS', 72),
 ];
