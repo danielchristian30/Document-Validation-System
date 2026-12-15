@@ -752,7 +752,7 @@ export default function SignDocumentIndex({
 
                         {selectedDocument.status === 'Valid' && !selectedDocument.can_download && (
                             <div className="mt-3 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] px-3.5 py-2.5 text-[11px] text-[#7F8C8D]">
-                                Berkas unduhan sementara sudah dihapus otomatis oleh sistem setelah melewati masa simpan 24 jam. Gunakan nomor dokumen atau hash SHA-256 di atas untuk verifikasi.
+                                Berkas unduhan sementara sudah dihapus otomatis oleh sistem setelah melewati masa simpan 3 Hari.
                             </div>
                         )}
 

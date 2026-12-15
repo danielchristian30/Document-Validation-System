@@ -223,7 +223,7 @@ class SignDocumentController extends Controller
         if ($tempPath === '' || !$localDisk->exists($tempPath)) {
             return redirect()
                 ->route('employee.sign-document.index')
-                ->with('error', 'Berkas unduhan sudah dihapus otomatis karena melewati batas waktu simpan 24 jam.');
+                ->with('error', 'Berkas unduhan sudah dihapus otomatis karena melewati batas waktu simpan 3 Hari.');
         }
 
         $absolutePath = $localDisk->path($tempPath);
