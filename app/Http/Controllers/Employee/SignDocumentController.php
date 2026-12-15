@@ -89,9 +89,6 @@ class SignDocumentController extends Controller
         $documents = $rawDocuments->map(function ($doc) use ($localDisk): array {
             /** @var Document $doc */
             $timestamp = $doc->signed_at ?? $doc->created_at;
-            $formattedTime = $timestamp
-                ? $timestamp->copy()->timezone('Asia/Makassar')->translatedFormat('d M Y, H.i') . ' WITA'
-                : '-';
 
             $ext = strtolower((string) ($doc->file_extension ?: 'pdf'));
             $unitNoun = match ($ext) {
@@ -134,7 +131,7 @@ class SignDocumentController extends Controller
                 'unit_count'      => (int) $doc->unit_count,
                 'unit_summary'    => $unitSummary,
                 'sha256'          => $doc->file_hash,
-                'signed_at'       => $formattedTime,
+                'signed_at'       => $timestamp?->toIso8601String(),
                 'status'          => $this->mapStatusLabel((string) $doc->status),
                 'raw_status'      => (string) $doc->status,
                 'can_download'    => $canDownload,
@@ -185,7 +182,11 @@ class SignDocumentController extends Controller
             );
             $document->save();
 
-            ProcessDocumentSigningJob::dispatch($document->id);
+            ProcessDocumentSigningJob::dispatch(
+                $document->id,
+                $request->ip(),
+                $request->userAgent()
+            );
             $dispatchedCount++;
         }
 
@@ -246,6 +247,9 @@ class SignDocumentController extends Controller
             default => 'application/octet-stream',
         };
 
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         return response()->download($absolutePath, $downloadFilename, [
             'Content-Type'      => $mimeType,
             'X-Document-Number' => (string) ($document->document_number ?? ''),
@@ -271,8 +275,8 @@ class SignDocumentController extends Controller
             return '-';
         }
         $units = ['B', 'KB', 'MB', 'GB'];
-        $exp = min((int) floor(log($bytes, 1024)), count($units) - 1);
-        $val = $bytes / (1024 ** $exp);
+        $exp = min((int) floor(log($bytes, 2048)), count($units) - 1);
+        $val = $bytes / (2048 ** $exp);
         return number_format($val, $exp === 0 ? 0 : 2, ',', '.') . ' ' . $units[$exp];
     }
 }

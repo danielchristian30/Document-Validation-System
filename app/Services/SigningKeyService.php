@@ -266,6 +266,48 @@ class SigningKeyService
         }
     }
 
+    /**
+     * Verifikasi signature Ed25519 terhadap digest (file_hash) menggunakan public.pem.
+     */
+    public function verifyDigest(string $fileHash, string $signatureHex): bool
+    {
+        if (!extension_loaded('sodium')) {
+            throw new RuntimeException('Ekstensi PHP libsodium (ext-sodium) tidak tersedia.');
+        }
+
+        if ($fileHash === '' || strlen($signatureHex) !== 128 || !ctype_xdigit($signatureHex)) {
+            return false;
+        }
+
+        $signatureBytes = hex2bin($signatureHex);
+        if ($signatureBytes === false || strlen($signatureBytes) !== SODIUM_CRYPTO_SIGN_BYTES) {
+            return false;
+        }
+
+        $publicPem = $this->getPublicKeyPem();
+        $base64Body = trim(str_replace(
+            [self::PEM_PUBLIC_HEADER, self::PEM_PUBLIC_FOOTER, "\r", "\n"],
+            '',
+            $publicPem
+        ));
+
+        $spkiDer = base64_decode($base64Body, true);
+        $expectedHeader = hex2bin(self::ED25519_SPKI_HEADER_HEX);
+
+        if (
+            $spkiDer === false
+            || $expectedHeader === false
+            || strlen($spkiDer) !== (strlen($expectedHeader) + SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES)
+            || !str_starts_with($spkiDer, $expectedHeader)
+        ) {
+            throw new RuntimeException('Format file public.pem tidak valid.');
+        }
+
+        $rawPublicKey = substr($spkiDer, strlen($expectedHeader), SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES);
+
+        return sodium_crypto_sign_verify_detached($signatureBytes, $fileHash, $rawPublicKey);
+    }
+
     private function writeSecureFile(string $path, string $content): void
     {
         if (file_put_contents($path, $content, LOCK_EX) === false) {

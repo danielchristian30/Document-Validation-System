@@ -27,6 +27,34 @@ const STATUS_FILTER_OPTIONS = [
     { value: 'Dicabut', label: 'Dicabut' },
 ];
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatSignDateTime(isoString) {
+    if (!isoString) return '-';
+
+    const date = new Date(isoString);
+    if (Number.isNaN(date.getTime())) return isoString;
+
+    const day = String(date.getDate()).padStart(2, '0');
+    const month = SHORT_MONTHS[date.getMonth()];
+    const year = date.getFullYear();
+    const hours = String(date.getHours()).padStart(2, '0');
+    const minutes = String(date.getMinutes()).padStart(2, '0');
+
+    const rawTz = new Intl.DateTimeFormat('id-ID', { timeZoneName: 'short' })
+        .formatToParts(date)
+        .find((part) => part.type === 'timeZoneName')?.value;
+
+    const tzMap = {
+        'GMT+7': 'WIB',
+        'GMT+8': 'WITA',
+        'GMT+9': 'WIT',
+    };
+    const tzLabel = tzMap[rawTz] || rawTz || '';
+
+    return `${day} ${month} ${year}, ${hours}.${minutes}${tzLabel ? ` ${tzLabel}` : ''}`;
+}
+
 function getFileExtension(filename) {
     const parts = String(filename || '').toLowerCase().split('.');
     return parts.length > 1 ? parts.pop() : '';
@@ -684,7 +712,7 @@ export default function SignDocumentIndex({
                             </div>
                             <div className="flex items-center justify-between gap-3 border-b border-[#E5E7EB] pb-2">
                                 <span className="shrink-0 text-[#7F8C8D]">Waktu Sign</span>
-                                <span className="text-[#525252]">{selectedDocument.signed_at}</span>
+                                <span className="text-[#525252]">{formatSignDateTime(selectedDocument.signed_at)}</span>
                             </div>
                             <div className="flex items-center justify-between gap-3">
                                 <span className="shrink-0 text-[#7F8C8D]">Status</span>
@@ -1214,7 +1242,7 @@ export default function SignDocumentIndex({
                                                     )}
                                                 </td>
                                                 <td className="whitespace-nowrap px-5 py-3.5 text-[10px] text-[#7F8C8D]">
-                                                    {doc.signed_at}
+                                                    {formatSignDateTime(doc.signed_at)}
                                                 </td>
                                                 <td className="px-5 py-3.5">
                                                     <StatusBadge status={doc.status} />
@@ -1280,7 +1308,7 @@ export default function SignDocumentIndex({
                                         </div>
 
                                         <div className="flex items-center justify-between border-t border-[#F0F1F2] pt-2 text-[10px] text-[#7F8C8D]">
-                                            <span>{doc.category} · {doc.signed_at}</span>
+                                            <span>{doc.category} · {formatSignDateTime(doc.signed_at)}</span>
                                             <div className="flex items-center gap-1.5">
                                                 {doc.can_download && (
                                                     <a

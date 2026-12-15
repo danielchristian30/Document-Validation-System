@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\DocumentCategoryController as AdminDocumentCatego
 use App\Http\Controllers\Admin\DocumentRevocationController as AdminDocumentRevocationController;
 use App\Http\Controllers\Admin\DocumentRecapController as AdminDocumentRecapController;
 use App\Http\Controllers\Employee\SignDocumentController as EmployeeSignDocumentController;
+use App\Http\Controllers\Public\DocumentValidationController as PublicDocumentValidationController;
 
 Route::get('/', function () {
     return Inertia::render('Welcome', [
@@ -95,9 +96,6 @@ Route::middleware(['auth', 'role:employee'])->group(function () {
     Route::get('/employee/sign-document', [EmployeeSignDocumentController::class, 'index'])->name('employee.sign-document.index');
     Route::post('/employee/sign-document', [EmployeeSignDocumentController::class, 'store'])->name('employee.sign-document.store');
     Route::get('/employee/sign-document/{document}/download', [EmployeeSignDocumentController::class, 'download'])->name('employee.sign-document.download');
-    // Route::get('/employee/sign-document', function () {
-    //     return Inertia::render('Employee/SignDocument/Index');
-    // })->name('employee.sign-document.index');
 });
 
 Route::middleware(['auth','superadmin.whitelist'])->group(function () {
@@ -107,9 +105,10 @@ Route::middleware(['auth','superadmin.whitelist'])->group(function () {
 });
 
 // Route Validasi Dokumen (Masyarakat)
-Route::get('/validasi', function () {
-    return Inertia::render('Validation/Index');
-})->name('validasi');
+Route::get('/validasi', [PublicDocumentValidationController::class, 'index'])->name('validasi');
+Route::post('/validasi', [PublicDocumentValidationController::class, 'verify'])
+    ->middleware('throttle:20,1')
+    ->name('validasi.verify');
 
 // Route Pengujian Halaman Error (Hanya aktif saat local / APP_DEBUG=true)
 if (app()->isLocal() || config('app.debug')) {
