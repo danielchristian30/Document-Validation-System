@@ -155,28 +155,26 @@ class DocumentVerificationService
                     'status'              => 'revoked',
                     'title'               => 'Tanda Tangan Dokumen Telah Dicabut',
                     'summary'             => "Dokumen {$document->document_number} terdaftar di SIVALDEN, namun validitas tanda tangannya telah dicabut pada {$revokedAtText}.{$reasonText}",
-                    'cryptographic_valid' => $dbSignatureValid,
-                    'content_intact'      => $contentIntact,
-                    'document_id'         => $document->id,
-                    'document'            => $docPayload,
-                    'comparison'          => $contentIntact
-                        ? null
-                        : $this->buildComparisonReport($document, $extracted['units'] ?? [], $extractionError, $extensionMatches, $absolutePath),
-                ];
-            }
-
-            // 5. Status Valid & Utuh
-            if ($dbSignatureValid && $contentIntact) {
-                return [
-                    'status'              => 'valid',
-                    'title'               => 'Dokumen Asli & Terverifikasi Sah',
-                    'summary'             => 'Tanda tangan digital Ed25519 terverifikasi sah dan seluruh isi dokumen terbukti utuh tanpa perubahan sejak ditandatangani.',
-                    'cryptographic_valid' => true,
-                    'content_intact'      => true,
+                    'cryptographic_valid' => false,
+                    'content_intact'      => false,
                     'document_id'         => $document->id,
                     'document'            => $docPayload,
                     'comparison'          => null,
                 ];
+            }
+
+            // 5. Verifikasi tanda tangan Ed25519 & keutuhan isi (hanya untuk dokumen berstatus 'signed')
+            $dbSignatureValid = $document->file_hash !== null
+                && $document->file_signature !== null
+                && $this->signingKeyService->verifyDigest($document->file_hash, $document->file_signature);
+
+            $extensionMatches = strtolower((string) $document->file_extension) === $ext;
+            $contentIntact = $extensionMatches
+                && is_array($extracted)
+                && hash_equals((string) $document->file_hash, $extracted['file_hash']);
+
+            if (!$contentIntact && $extensionMatches && $ext === 'docx' && is_array($extracted)) {
+                $contentIntact = $this->isDocxContentSemanticallyIntact($document, $extracted['units']);
             }
 
             // 6. Status Dimodifikasi / Integritas Gagal

@@ -516,9 +516,6 @@ export default function AdminLayout({ children }) {
                     </nav>
 
                     <div className="shrink-0 border-t border-white/10">
-                        <div className="px-4 pt-3 text-[10px] font-semibold uppercase tracking-wider text-white/55">
-                            {adminUser.bidang}
-                        </div>
                         <ProfileActions user={authUser || adminUser} onNavigate={closeSidebar} mobile />
                     </div>
                 </aside>
