@@ -860,7 +860,7 @@ class DocumentExtractionService
 
     /**
      * Ekstraksi DOCX per halaman (jika multi-halaman) dengan penanda koordinat
-     * paragraf & baris tabel, serta penguncian hash media di word/media/*.
+     * paragraf & baris tabel, teks header/footer, serta penguncian hash media di word/media/*.
      *
      * @return array<int, array{unit_index: int, unit_type: string, unit_label: string, unit_hash: string, unit_content: string}>
      */
@@ -972,6 +972,9 @@ class DocumentExtractionService
                 $unitIndex++;
             }
 
+            $headerFooterUnits = $this->extractDocxHeaderFooterUnits($zip, $unitIndex, $cumulativeBytes);
+            $units = array_merge($units, $headerFooterUnits);
+
             $mediaUnits = $this->extractOoxmlMediaUnits($zip, 'word/media/', $unitIndex, $cumulativeBytes);
             $units = array_merge($units, $mediaUnits);
 
@@ -983,6 +986,142 @@ class DocumentExtractionService
         } finally {
             $zip->close();
         }
+    }
+
+    /**
+     * Ekstrak dan hash teks header/footer DOCX (word/header*.xml & word/footer*.xml)
+     * secara deterministik & idempoten dengan unit_type 'page' agar kompatibel penuh
+     * dengan skema tabel document_units dan DocumentVerificationService yang sudah ada.
+     *
+     * @return array<int, array{unit_index: int, unit_type: string, unit_label: string, unit_hash: string, unit_content: string}>
+     */
+    private function extractDocxHeaderFooterUnits(
+        ZipArchive $zip,
+        int &$nextUnitIndex,
+        int &$cumulativeBytes
+    ): array {
+        $groups = [
+            'header' => [
+                'label'    => 'Header',
+                'root_tag' => 'hdr',
+                'entries'  => [],
+            ],
+            'footer' => [
+                'label'    => 'Footer',
+                'root_tag' => 'ftr',
+                'entries'  => [],
+            ],
+        ];
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $entryName = $zip->getNameIndex($i);
+            if (!is_string($entryName) || str_ends_with($entryName, '/')) {
+                continue;
+            }
+
+            if (preg_match('#^word/(header|footer)\d*\.xml$#i', $entryName, $matches) === 1) {
+                $kind = strtolower($matches[1]);
+                $groups[$kind]['entries'][] = $entryName;
+            }
+        }
+
+        $sectionUnits = [];
+
+        foreach ($groups as $kind => $config) {
+            if ($config['entries'] === []) {
+                continue;
+            }
+
+            sort($config['entries'], SORT_NATURAL | SORT_FLAG_CASE);
+
+            $seqNumber = 0;
+
+            foreach ($config['entries'] as $entryName) {
+                $sectionXml = $this->readZipEntrySafely(
+                    $zip,
+                    $entryName,
+                    self::MAX_XML_UNCOMPRESSED_BYTES,
+                    $cumulativeBytes
+                );
+                if ($sectionXml === false || $sectionXml === '') {
+                    continue;
+                }
+
+                $dom = $this->loadSafeXml($sectionXml);
+                unset($sectionXml);
+
+                $xpath = new DOMXPath($dom);
+                $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
+
+                $rootNode = $xpath->query("/w:{$config['root_tag']}")->item(0);
+                if (!$rootNode instanceof DOMElement) {
+                    continue;
+                }
+
+                $sectionBuffers = [];
+                $currentPage = 1;
+                $paragraphCounter = 0;
+                $tableCounter = 0;
+                $pendingBreakFromPrevBlock = false;
+
+                foreach ($this->collectWordBlockElements($xpath, $rootNode) as $node) {
+                    $localName = $node->localName;
+
+                    if ($localName === 'p') {
+                        $paragraphText = $this->extractWordParagraphText($xpath, $node);
+                        if ($paragraphText !== '') {
+                            $paragraphCounter++;
+                            $sectionBuffers[$currentPage][] = "[Paragraf {$paragraphCounter}] {$paragraphText}";
+                            $pendingBreakFromPrevBlock = false;
+                        }
+                    } elseif ($localName === 'tbl') {
+                        $tableCounter++;
+                        $this->appendWordTableRowsToPages(
+                            $xpath,
+                            $node,
+                            $tableCounter,
+                            $currentPage,
+                            $sectionBuffers,
+                            $pendingBreakFromPrevBlock
+                        );
+                    } else {
+                        $fallbackText = $this->extractWordParagraphText($xpath, $node);
+                        if ($fallbackText !== '') {
+                            $paragraphCounter++;
+                            $sectionBuffers[$currentPage][] = "[Paragraf {$paragraphCounter}] {$fallbackText}";
+                            $pendingBreakFromPrevBlock = false;
+                        }
+                    }
+                }
+
+                if ($sectionBuffers === []) {
+                    continue;
+                }
+
+                ksort($sectionBuffers, SORT_NUMERIC);
+                $mergedLines = [];
+                foreach ($sectionBuffers as $lines) {
+                    array_push($mergedLines, ...$lines);
+                }
+
+                $sectionText = $this->normalizeText(implode("\n", $mergedLines));
+                if ($sectionText === '') {
+                    continue;
+                }
+
+                $seqNumber++;
+                $sectionUnits[] = [
+                    'unit_index'   => $nextUnitIndex,
+                    'unit_type'    => 'page',
+                    'unit_label'   => "{$config['label']} {$seqNumber}",
+                    'unit_hash'    => hash('sha256', "docx-{$kind}-content:{$nextUnitIndex}:{$sectionText}"),
+                    'unit_content' => $sectionText,
+                ];
+                $nextUnitIndex++;
+            }
+        }
+
+        return $sectionUnits;
     }
 
     /**
