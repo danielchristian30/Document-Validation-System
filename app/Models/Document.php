@@ -17,13 +17,25 @@ class Document extends Model
 {
     use HasFactory, HasUuids, LogsActivity;
 
+    /**
+     * Konteks request asal (IP & User-Agent) saat diproses di background queue worker.
+     *
+     * @var array{ip: ?string, user_agent: ?string}|null
+     */
+    private static ?array $originRequestContext = null;
+
     protected $fillable = [
         'document_number',
         'category_id',
         'uploader_id',
         'name',
+        'original_filename',
+        'file_extension',
+        'file_size',
         'file_hash',
         'file_signature',
+        'unit_count',
+        'temp_file_path',
         'status',
         'error_message',
         'signed_at',
@@ -35,18 +47,30 @@ class Document extends Model
     protected function casts(): array
     {
         return [
+            'file_size'  => 'integer',
+            'unit_count' => 'integer',
             'signed_at'  => 'datetime',
             'revoked_at' => 'datetime',
         ];
     }
 
-    // Relasi bahwa dokumen milik 1 kategori tertentu
+    public static function setOriginRequestContext(?string $ip, ?string $userAgent): void
+    {
+        self::$originRequestContext = ($ip !== null || $userAgent !== null)
+            ? ['ip' => $ip, 'user_agent' => $userAgent]
+            : null;
+    }
+
+    public static function clearOriginRequestContext(): void
+    {
+        self::$originRequestContext = null;
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class, 'category_id');
     }
 
-    // Relasi bahwa dokumen diunggah oleh satu user atau uploader
     public function uploader(): BelongsTo
     {
         return $this->belongsTo(User::class, 'uploader_id');
@@ -57,19 +81,22 @@ class Document extends Model
         return $this->belongsTo(User::class, 'revoked_by');
     }
 
+    public function units(): HasMany
+    {
+        return $this->hasMany(DocumentUnit::class, 'document_id')->orderBy('unit_index');
+    }
+
     public function verifications(): HasMany
     {
         return $this->hasMany(DocumentVerification::class, 'document_id');
     }
 
-    /**
-     * Konfigurasi pencatatan activity log untuk model Document.
-     */
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
             ->useLogName('document-activity')
             ->logOnly([
+                'document_number',
                 'category_id',
                 'name',
                 'status',
@@ -81,12 +108,18 @@ class Document extends Model
             ->dontSubmitEmptyLogs();
     }
 
-    /**
-     * Menyesuaikan nama event, deskripsi, dan metadata request ke setiap aktivitas model.
-     */
     public function tapActivity(Activity $activity, string $eventName): void
     {
         $actor = Auth::user();
+
+        // Saat berjalan di queue worker (Auth::user() null), kaitkan causer ke pegawai pengunggah
+        if ($actor === null && in_array($this->status, ['signed', 'failed'], true)) {
+            $actor = $this->uploader;
+            if ($actor !== null && $activity->causer === null) {
+                $activity->causer()->associate($actor);
+            }
+        }
+
         $actorName = $actor?->name ?? $actor?->username ?? 'System';
         $docLabel = $this->document_number
             ? "{$this->name} ({$this->document_number})"
@@ -115,8 +148,19 @@ class Document extends Model
             default   => "{$actorName} melakukan aktivitas {$eventName} pada dokumen \"{$docLabel}\".",
         };
 
-        $activity->properties = $activity->properties->merge(
-            AuditLogger::requestMetadata()
-        );
+        $metadata = AuditLogger::requestMetadata();
+
+        if (self::$originRequestContext !== null) {
+            foreach (['ip', 'ip_address'] as $ipKey) {
+                if (array_key_exists($ipKey, $metadata) && self::$originRequestContext['ip'] !== null) {
+                    $metadata[$ipKey] = self::$originRequestContext['ip'];
+                }
+            }
+            if (array_key_exists('user_agent', $metadata) && self::$originRequestContext['user_agent'] !== null) {
+                $metadata['user_agent'] = self::$originRequestContext['user_agent'];
+            }
+        }
+
+        $activity->properties = $activity->properties->merge($metadata);
     }
 }

@@ -201,17 +201,12 @@ function ThreeDotsIcon() {
 function DocumentValidityStatus({ isRevoked }) {
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                 !isRevoked
                     ? 'bg-[#1E8E3E]/10 text-[#1E8E3E]'
                     : 'bg-[#D92020]/10 text-[#D92020]'
             }`}
         >
-            <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                    !isRevoked ? 'bg-[#1E8E3E]' : 'bg-[#D92020]'
-                }`}
-            />
             {!isRevoked ? 'Valid' : 'Dicabut'}
         </span>
     );
@@ -1024,7 +1019,7 @@ function DocumentRevocationsIndex({ documents = [], bidang: propBidang = null })
                                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
                                         </svg>
-                                        Cabut Validitas (Revoke)
+                                        Cabut Validitas
                                     </button>
                                 </>
                             )}

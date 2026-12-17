@@ -24,6 +24,27 @@ const normalizeEmployee = (employee, defaultBidang) => ({
 const getEmployeeKey = (employee) =>
     employee?.id || employee?.uuid || employee?.email;
 
+function getPaginationItems(currentPage, totalPages) {
+    if (totalPages <= 13) {
+        return Array.from({ length: totalPages }, (_, index) => index + 1);
+    }
+
+    const endPages = [totalPages - 1, totalPages];
+
+    if (currentPage <= 7) {
+        return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, '...', ...endPages];
+    }
+
+    if (currentPage >= totalPages - 6) {
+        const startTail = totalPages - 9;
+        const tailPages = Array.from({ length: 10 }, (_, index) => startTail + index);
+        return [1, 2, '...', ...tailPages];
+    }
+
+    const middlePages = Array.from({ length: 7 }, (_, index) => currentPage - 3 + index);
+    return [1, 2, '...', ...middlePages, '...', ...endPages];
+}
+
 function AnimatedModal({ isOpen, onClose, disabled = false, children }) {
     const [shouldRender, setShouldRender] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
@@ -240,17 +261,12 @@ function EmployeeStatus({ isActive }) {
 
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                 active
                     ? 'bg-[#1E8E3E]/10 text-[#1E8E3E]'
                     : 'bg-[#D92020]/10 text-[#D92020]'
             }`}
         >
-            <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                    active ? 'bg-[#1E8E3E]' : 'bg-[#D92020]'
-                }`}
-            />
             {active ? 'Aktif' : 'Nonaktif'}
         </span>
     );
@@ -407,6 +423,10 @@ export default function EmployeesIndex({
     const totalPages = Math.max(1, Math.ceil(filteredEmployees.length / itemsPerPage));
     const startIndex = (currentPage - 1) * itemsPerPage;
     const paginatedEmployees = filteredEmployees.slice(startIndex, startIndex + itemsPerPage);
+    const paginationItems = useMemo(
+        () => getPaginationItems(currentPage, totalPages),
+        [currentPage, totalPages]
+    );
 
     useEffect(() => {
         setCurrentPage(1);
@@ -875,8 +895,8 @@ export default function EmployeesIndex({
                             </div>
 
                             {/* PAGINATION */}
-                            <div className="flex flex-col gap-4 border-t border-[#E5E7EB] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-                                <p className="text-xs text-[#7F8C8D]">
+                            <div className="flex flex-col gap-3 border-t border-[#E5E7EB] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                                <p className="text-center text-xs text-[#7F8C8D] sm:text-left">
                                     Menampilkan{' '}
                                     <span className="font-semibold text-[#262626]">{filteredEmployees.length === 0 ? 0 : startIndex + 1}</span>{' '}
                                     hingga{' '}
@@ -885,39 +905,56 @@ export default function EmployeesIndex({
                                 </p>
 
                                 {totalPages > 1 && (
-                                    <div className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
-                                        <span className="px-1 text-xs text-[#7F8C8D] sm:hidden">Halaman {currentPage} / {totalPages}</span>
+                                    <nav aria-label="Navigasi halaman pegawai" className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
                                         <button
                                             type="button"
                                             onClick={() => setCurrentPage((previous) => Math.max(previous - 1, 1))}
                                             disabled={currentPage === 1}
-                                            className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:opacity-40"
+                                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:text-[#9CA3AF] disabled:opacity-60 disabled:hover:bg-white"
                                         >
-                                            Sebelumnya
+                                            <span aria-hidden="true">‹</span>
+                                            <span>Sebelumnya</span>
                                         </button>
-                                        {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
-                                            <button
-                                                key={page}
-                                                type="button"
-                                                onClick={() => setCurrentPage(page)}
-                                                className={`hidden h-8 min-w-[32px] rounded-lg text-xs font-semibold transition sm:inline-flex sm:items-center sm:justify-center ${
-                                                    currentPage === page
-                                                        ? 'bg-[#8B0F14] text-white shadow-sm'
-                                                        : 'border border-[#E5E7EB] bg-white text-[#262626] hover:bg-[#F5F5F5]'
-                                                }`}
-                                            >
-                                                {page}
-                                            </button>
-                                        ))}
+
+                                        <span className="px-1 text-xs font-medium text-[#7F8C8D] sm:hidden">
+                                            Halaman {currentPage} / {totalPages}
+                                        </span>
+
+                                        {paginationItems.map((item, idx) =>
+                                            item === '...' ? (
+                                                <span
+                                                    key={`ellipsis-${idx}`}
+                                                    className="hidden h-8 min-w-[32px] select-none items-center justify-center rounded-lg px-1.5 text-xs font-medium text-[#7F8C8D] sm:inline-flex"
+                                                >
+                                                    ...
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    key={item}
+                                                    type="button"
+                                                    onClick={() => setCurrentPage(item)}
+                                                    aria-current={currentPage === item ? 'page' : undefined}
+                                                    className={`hidden h-8 min-w-[32px] rounded-lg px-2 text-xs font-semibold transition sm:inline-flex sm:items-center sm:justify-center ${
+                                                        currentPage === item
+                                                            ? 'bg-[#8B0F14] text-white shadow-xs'
+                                                            : 'border border-[#E5E7EB] bg-white text-[#262626] hover:border-[#8B0F14]/40 hover:bg-[#FCEBEC]/40 hover:text-[#8B0F14]'
+                                                    }`}
+                                                >
+                                                    {item}
+                                                </button>
+                                            )
+                                        )}
+
                                         <button
                                             type="button"
                                             onClick={() => setCurrentPage((previous) => Math.min(previous + 1, totalPages))}
                                             disabled={currentPage === totalPages}
-                                            className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:opacity-40"
+                                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:text-[#9CA3AF] disabled:opacity-60 disabled:hover:bg-white"
                                         >
-                                            Selanjutnya
+                                            <span>Selanjutnya</span>
+                                            <span aria-hidden="true">›</span>
                                         </button>
-                                    </div>
+                                    </nav>
                                 )}
                             </div>
                         </div>

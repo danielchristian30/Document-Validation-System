@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Head, useForm, router, usePage } from '@inertiajs/react';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
@@ -6,6 +6,27 @@ import { PageHeader } from '@/Components/SuperadminUI';
 import StatCard, { StatCardGrid } from '@/Components/StatCard';
 
 const FILTER_OPTIONS = ['Semua', 'Manual', 'Otomatis'];
+
+function getPaginationItems(currentPage, totalPages) {
+    if (totalPages <= 13) {
+        return Array.from({ length: totalPages }, (_, index) => index + 1);
+    }
+
+    const endPages = [totalPages - 1, totalPages];
+
+    if (currentPage <= 7) {
+        return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, '...', ...endPages];
+    }
+
+    if (currentPage >= totalPages - 6) {
+        const startTail = totalPages - 9;
+        const tailPages = Array.from({ length: 10 }, (_, index) => startTail + index);
+        return [1, 2, '...', ...tailPages];
+    }
+
+    const middlePages = Array.from({ length: 7 }, (_, index) => currentPage - 3 + index);
+    return [1, 2, '...', ...middlePages, '...', ...endPages];
+}
 
 function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max-w-md', children }) {
     const [shouldRender, setShouldRender] = useState(false);
@@ -291,6 +312,8 @@ export default function IPBlocklistIndex({
     const [filterSlideDirection, setFilterSlideDirection] = useState('forward');
     const [isFilterEntered, setIsFilterEntered] = useState(true);
     const filterFrameRef = useRef({ frame1: 0, frame2: 0 });
+    const [currentPage, setCurrentPage] = useState(1);
+    const itemsPerPage = 10;
 
     const [showModal, setShowModal] = useState(false);
     const [selectedUnblockIP, setSelectedUnblockIP] = useState(null);
@@ -351,6 +374,8 @@ export default function IPBlocklistIndex({
     const switchFilter = (nextFilter) => {
         if (nextFilter === activeFilter) return;
 
+        setCurrentPage(1);
+
         if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
             setActiveFilter(nextFilter);
             setIsFilterEntered(true);
@@ -401,20 +426,42 @@ export default function IPBlocklistIndex({
 
     const safeBlockedIps = blockedIps && Array.isArray(blockedIps.data)
         ? blockedIps.data
-        : [];
+        : Array.isArray(blockedIps)
+          ? blockedIps
+          : [];
 
-    const filteredIPs = safeBlockedIps.filter((item) => {
+    const filteredIPs = useMemo(() => {
         const keyword = search.trim().toLowerCase();
 
-        const matchesSearch =
-            item.ip_address.toLowerCase().includes(keyword) ||
-            (item.reason && item.reason.toLowerCase().includes(keyword));
+        return safeBlockedIps.filter((item) => {
+            const matchesSearch =
+                item.ip_address.toLowerCase().includes(keyword) ||
+                (item.reason && item.reason.toLowerCase().includes(keyword));
 
-        const sourceLabel = item.source === 'automatic' ? 'Otomatis' : 'Manual';
-        const matchesFilter = activeFilter === 'Semua' || sourceLabel === activeFilter;
+            const sourceLabel = item.source === 'automatic' ? 'Otomatis' : 'Manual';
+            const matchesFilter = activeFilter === 'Semua' || sourceLabel === activeFilter;
 
-        return matchesSearch && matchesFilter;
-    });
+            return matchesSearch && matchesFilter;
+        });
+    }, [safeBlockedIps, search, activeFilter]);
+
+    const totalPages = Math.max(1, Math.ceil(filteredIPs.length / itemsPerPage));
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const paginatedIPs = filteredIPs.slice(startIndex, startIndex + itemsPerPage);
+    const paginationItems = useMemo(
+        () => getPaginationItems(currentPage, totalPages),
+        [currentPage, totalPages]
+    );
+
+    useEffect(() => {
+        setCurrentPage(1);
+    }, [search]);
+
+    useEffect(() => {
+        if (currentPage > totalPages) {
+            setCurrentPage(totalPages);
+        }
+    }, [currentPage, totalPages]);
 
     const automaticCount = safeBlockedIps.filter(
         (item) => item.source === 'automatic'
@@ -719,8 +766,8 @@ export default function IPBlocklistIndex({
                         <div role="tabpanel" className={filterPanelTransitionClass}>
                             {/* MOBILE IP CARDS */}
                             <div className="divide-y divide-[#E5E7EB] md:hidden">
-                                {filteredIPs.length > 0 ? (
-                                    filteredIPs.map((item) => {
+                                {paginatedIPs.length > 0 ? (
+                                    paginatedIPs.map((item) => {
                                         const sourceLabel = item.source === 'automatic' ? 'Otomatis' : 'Manual';
 
                                         return (
@@ -821,8 +868,8 @@ export default function IPBlocklistIndex({
                                     </thead>
 
                                     <tbody className="divide-y divide-[#E5E7EB]">
-                                        {filteredIPs.length > 0 ? (
-                                            filteredIPs.map((item) => {
+                                        {paginatedIPs.length > 0 ? (
+                                            paginatedIPs.map((item) => {
                                                 const sourceLabel = item.source === 'automatic' ? 'Otomatis' : 'Manual';
 
                                                 return (
@@ -902,99 +949,165 @@ export default function IPBlocklistIndex({
                                     </tbody>
                                 </table>
                             </div>
+
+                            {/* PAGINATION */}
+                            <div className="flex flex-col gap-3 border-t border-[#E5E7EB] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                                <p className="text-center text-xs text-[#7F8C8D] sm:text-left">
+                                    Menampilkan{' '}
+                                    <span className="font-semibold text-[#262626]">
+                                        {filteredIPs.length === 0 ? 0 : startIndex + 1}
+                                    </span>{' '}
+                                    hingga{' '}
+                                    <span className="font-semibold text-[#262626]">
+                                        {Math.min(startIndex + itemsPerPage, filteredIPs.length)}
+                                    </span>{' '}
+                                    dari <span className="font-semibold text-[#262626]">{filteredIPs.length}</span> IP
+                                </p>
+
+                                {totalPages > 1 && (
+                                    <nav aria-label="Navigasi halaman IP blocklist" className="flex flex-wrap items-center justify-between gap-1.5 sm:justify-end">
+                                        <button
+                                            type="button"
+                                            onClick={() => setCurrentPage((previous) => Math.max(previous - 1, 1))}
+                                            disabled={currentPage === 1}
+                                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:text-[#9CA3AF] disabled:opacity-60 disabled:hover:bg-white"
+                                        >
+                                            <span aria-hidden="true">‹</span>
+                                            <span>Sebelumnya</span>
+                                        </button>
+
+                                        <span className="px-1 text-xs font-medium text-[#7F8C8D] sm:hidden">
+                                            Halaman {currentPage} / {totalPages}
+                                        </span>
+
+                                        {paginationItems.map((item, idx) =>
+                                            item === '...' ? (
+                                                <span
+                                                    key={`ellipsis-${idx}`}
+                                                    className="hidden h-8 min-w-[32px] select-none items-center justify-center rounded-lg px-1.5 text-xs font-medium text-[#7F8C8D] sm:inline-flex"
+                                                >
+                                                    ...
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    key={item}
+                                                    type="button"
+                                                    onClick={() => setCurrentPage(item)}
+                                                    aria-current={currentPage === item ? 'page' : undefined}
+                                                    className={`hidden h-8 min-w-[32px] rounded-lg px-2 text-xs font-semibold transition sm:inline-flex sm:items-center sm:justify-center ${
+                                                        currentPage === item
+                                                            ? 'bg-[#8B0F14] text-white shadow-xs'
+                                                            : 'border border-[#E5E7EB] bg-white text-[#262626] hover:border-[#8B0F14]/40 hover:bg-[#FCEBEC]/40 hover:text-[#8B0F14]'
+                                                    }`}
+                                                >
+                                                    {item}
+                                                </button>
+                                            )
+                                        )}
+
+                                        <button
+                                            type="button"
+                                            onClick={() => setCurrentPage((previous) => Math.min(previous + 1, totalPages))}
+                                            disabled={currentPage === totalPages}
+                                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] disabled:cursor-not-allowed disabled:text-[#9CA3AF] disabled:opacity-60 disabled:hover:bg-white"
+                                        >
+                                            <span>Selanjutnya</span>
+                                            <span aria-hidden="true">›</span>
+                                        </button>
+                                    </nav>
+                                )}
+                            </div>
                         </div>
                     </section>
                 </div>
             </div>
 
-            {/* Modal Tambah IP Blokir */}
+            {/* Modal Tambah Blokir IP */}
             <AnimatedModal
                 isOpen={showModal}
                 disabled={processing}
+                maxWidthClass="max-w-md"
                 onClose={closeModal}
             >
-                <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-4">
+                <div className="flex items-start justify-between gap-3">
                     <div>
-                        <h2 className="font-montserrat text-lg font-bold text-[#262626]">
-                            Blokir Alamat IP Manual
-                        </h2>
+                        <h3 className="font-montserrat text-base font-bold text-[#262626]">
+                            Blokir Alamat IP
+                        </h3>
+
                         <p className="mt-1 text-xs text-[#7F8C8D]">
-                            Tambahkan IP ke daftar blokir untuk mencegah akses ke sistem.
+                            Tambahkan alamat IP ke daftar blokir untuk mencegah akses ke sistem.
                         </p>
                     </div>
+
                     <button
                         type="button"
                         onClick={closeModal}
                         disabled={processing}
-                        aria-label="Tutup modal"
                         className="rounded-lg p-1 text-[#7F8C8D] transition hover:bg-[#F5F5F5] hover:text-[#262626] disabled:opacity-50"
+                        aria-label="Tutup modal"
                     >
-                        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
                         </svg>
                     </button>
                 </div>
 
                 <form onSubmit={handleSubmit} className="mt-5 space-y-4">
                     <div>
-                        <label className="block text-xs font-semibold text-[#262626]">
-                            Alamat IP <span className="text-[#D92020]">*</span>
+                        <label htmlFor="ip_address" className="block text-xs font-semibold text-[#262626]">
+                            Alamat IP
                         </label>
 
                         <input
+                            id="ip_address"
                             type="text"
                             value={data.ip_address}
-                            onChange={(e) => setData('ip_address', e.target.value)}
-                            placeholder="Contoh: 192.168.1.50"
-                            className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] px-3.5 py-2.5 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
+                            onChange={(event) => setData('ip_address', event.target.value)}
+                            placeholder="Contoh: 192.168.1.45"
+                            className="mt-1.5 w-full rounded-lg border border-[#E5E7EB] px-3.5 py-2.5 font-mono text-xs text-[#262626] placeholder-[#9CA3AF] focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
+                            required
                         />
 
                         {errors.ip_address && (
-                            <p className="mt-1 text-[11px] text-[#D92020]">{errors.ip_address}</p>
+                            <p className="mt-1.5 text-xs font-medium text-[#D92020]">
+                                {errors.ip_address}
+                            </p>
                         )}
                     </div>
 
                     <div>
                         <label className="block text-xs font-semibold text-[#262626]">
-                            Alasan Pemblokiran <span className="text-[#D92020]">*</span>
+                            Alasan Pemblokiran
                         </label>
 
                         <CustomSelect
                             options={availableReasons}
                             value={isCustomReason ? 'Lainnya...' : data.reason}
                             onChange={handleSelectReason}
-                            placeholder="Pilih alasan pemblokiran"
+                            placeholder="Pilih alasan pemblokiran..."
                         />
 
-                        <div
-                            className={`grid transition-[grid-template-rows,opacity,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-                                isCustomReason ? 'mt-2 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0'
-                            }`}
-                        >
-                            <div className="overflow-hidden p-0.5">
-                                <input
-                                    type="text"
-                                    value={data.reason}
-                                    onChange={(e) => setData('reason', e.target.value)}
-                                    placeholder="Ketik alasan pemblokiran secara manual..."
-                                    disabled={!isCustomReason}
-                                    className="w-full rounded-lg border border-[#E5E7EB] px-3.5 py-2.5 text-xs text-[#262626] placeholder-[#9CA3AF] transition focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
-                                />
-                            </div>
-                        </div>
-
-                        {errors.reason && (
-                            <p className="mt-1 text-[11px] text-[#D92020]">{errors.reason}</p>
+                        {isCustomReason && (
+                            <input
+                                type="text"
+                                value={data.reason}
+                                onChange={(event) => setData('reason', event.target.value)}
+                                placeholder="Tuliskan alasan pemblokiran..."
+                                className="mt-2.5 w-full rounded-lg border border-[#E5E7EB] px-3.5 py-2.5 text-xs text-[#262626] placeholder-[#9CA3AF] transition-all focus:border-[#8B0F14] focus:outline-none focus:ring-1 focus:ring-[#8B0F14]"
+                                required
+                                autoFocus
+                            />
                         )}
 
-                        {availableReasons.length === 0 && (
-                            <p className="mt-1 text-xs text-[#7F8C8D]">
-                                Belum ada pilihan alasan. Pastikan data alasan sudah tersedia.
+                        {errors.reason && (
+                            <p className="mt-1.5 text-xs font-medium text-[#D92020]">
+                                {errors.reason}
                             </p>
                         )}
                     </div>
 
-                    <div className="mt-6 flex flex-col-reverse gap-2 border-t border-[#E5E7EB] pt-4 sm:flex-row sm:justify-end sm:gap-2.5">
+                    <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end sm:gap-2.5">
                         <button
                             type="button"
                             onClick={closeModal}
@@ -1006,37 +1119,36 @@ export default function IPBlocklistIndex({
 
                         <button
                             type="submit"
-                            disabled={processing || !data.reason || availableReasons.length === 0}
-                            className="w-full rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                            disabled={processing}
+                            className="inline-flex w-full items-center justify-center rounded-lg bg-[#8B0F14] px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#6B0A0F] disabled:opacity-50 sm:w-auto"
                         >
-                            {processing ? 'Menyimpan...' : 'Simpan & Blokir'}
+                            {processing ? 'Menyimpan...' : 'Simpan Blokir'}
                         </button>
                     </div>
                 </form>
             </AnimatedModal>
 
-            {/* Modal Konfirmasi Unblock */}
+            {/* MODAL KONFIRMASI BUKA BLOKIR IP */}
             <AnimatedModal
                 isOpen={Boolean(selectedUnblockIP)}
                 disabled={unblocking}
+                maxWidthClass="max-w-md"
                 onClose={() => setSelectedUnblockIP(null)}
             >
                 {selectedUnblockIP && (
                     <>
                         <div className="flex items-start gap-3.5">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FCEBEC] text-[#D92020]">
-                                <StatIcon type="shield" />
-                            </span>
-                            <div className="min-w-0 flex-1">
-                                <h2 className="font-montserrat text-base font-bold text-[#262626]">
-                                    Yakin ingin membuka blokir IP?
-                                </h2>
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FCEBEC] text-[#D92020]">
+                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                                </svg>
+                            </div>
+                            <div className="min-w-0">
+                                <h3 className="font-montserrat text-base font-bold text-[#262626]">
+                                    Buka Blokir Alamat IP?
+                                </h3>
                                 <p className="mt-1.5 text-xs leading-5 text-[#7F8C8D]">
-                                    Alamat IP{' '}
-                                    <span className="font-mono font-semibold text-[#262626]">
-                                        {selectedUnblockIP.ip_address}
-                                    </span>{' '}
-                                    akan kembali diizinkan mengakses sistem.
+                                    Alamat IP <span className="font-mono font-bold text-[#262626]">{selectedUnblockIP.ip_address}</span> akan dihapus dari daftar blokir dan dapat mengakses sistem SIVALDEN kembali.
                                 </p>
                             </div>
                         </div>
@@ -1050,14 +1162,13 @@ export default function IPBlocklistIndex({
                             >
                                 Batal
                             </button>
-
                             <button
                                 type="button"
                                 disabled={unblocking}
                                 onClick={confirmUnblockIP}
-                                className="w-full rounded-lg bg-[#D92020] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#B51A1A] active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                                className="w-full rounded-lg bg-[#D92020] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#B51A1A] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                             >
-                                {unblocking ? 'Memproses...' : 'Ya, Cabut Blokir'}
+                                {unblocking ? 'Memproses...' : 'Ya, Buka Blokir'}
                             </button>
                         </div>
                     </>

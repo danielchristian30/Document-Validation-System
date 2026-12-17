@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Head, router, usePage } from '@inertiajs/react';
 import SuperadminLayout from '@/Layouts/SuperadminLayout';
@@ -98,14 +98,78 @@ function AnimatedModal({ isOpen, onClose, disabled = false, maxWidthClass = 'max
     );
 }
 
-function AnimatedActionMenu({ item, itemKey, position, widthClass = 'w-48', onClose, children }) {
+function AnimatedActionMenu({ item, itemKey, triggerEl, widthClass = 'w-48', onClose, children }) {
     const [shouldRender, setShouldRender] = useState(false);
     const [isVisible, setIsVisible] = useState(false);
-    const lastStateRef = useRef({ item: null, position: { top: 0, left: 0 } });
+    const [menuStyle, setMenuStyle] = useState({
+        top: 0,
+        left: 0,
+        placement: 'bottom',
+    });
+
+    const menuRef = useRef(null);
+    const lastStateRef = useRef({
+        item: null,
+        triggerEl: null,
+        rect: null,
+    });
 
     if (item) {
-        lastStateRef.current = { item, position };
+        lastStateRef.current = {
+            item,
+            triggerEl: triggerEl || lastStateRef.current.triggerEl,
+            rect:
+                triggerEl && typeof triggerEl.getBoundingClientRect === 'function'
+                    ? triggerEl.getBoundingClientRect()
+                    : lastStateRef.current.rect,
+        };
     }
+
+    const updatePosition = () => {
+        if (typeof window === 'undefined' || !menuRef.current) return;
+
+        const activeTrigger = triggerEl || lastStateRef.current.triggerEl;
+        const triggerRect =
+            activeTrigger &&
+            typeof activeTrigger.getBoundingClientRect === 'function' &&
+            document.body.contains(activeTrigger)
+                ? activeTrigger.getBoundingClientRect()
+                : lastStateRef.current.rect;
+
+        if (!triggerRect) return;
+
+        const menuRect = menuRef.current.getBoundingClientRect();
+        const menuWidth = menuRect.width || 192;
+        const menuHeight = menuRect.height || 52;
+        const viewportWidth = window.innerWidth;
+        const viewportHeight = window.innerHeight;
+        const edgePadding = 12;
+        const gap = 6;
+
+        // Sejajarkan tepi kanan menu dengan tombol titik tiga & jaga agar tidak keluar layar
+        const preferredLeft = triggerRect.right - menuWidth;
+        const maxLeft = Math.max(edgePadding, viewportWidth - menuWidth - edgePadding);
+        const left = Math.min(Math.max(edgePadding, preferredLeft), maxLeft);
+
+        // Hitung ruang atas & bawah berdasarkan tinggi menu yang sebenarnya
+        const spaceBelow = viewportHeight - triggerRect.bottom - edgePadding;
+        const spaceAbove = triggerRect.top - edgePadding;
+        const shouldFlipUp = spaceBelow < menuHeight + gap && spaceAbove > spaceBelow;
+
+        let top;
+        let placement;
+
+        if (shouldFlipUp) {
+            placement = 'top';
+            top = Math.max(edgePadding, triggerRect.top - menuHeight - gap);
+        } else {
+            placement = 'bottom';
+            const maxTop = Math.max(edgePadding, viewportHeight - menuHeight - edgePadding);
+            top = Math.min(Math.max(edgePadding, triggerRect.bottom + gap), maxTop);
+        }
+
+        setMenuStyle({ top, left, placement });
+    };
 
     useEffect(() => {
         if (typeof window === 'undefined') return undefined;
@@ -145,6 +209,11 @@ function AnimatedActionMenu({ item, itemKey, position, widthClass = 'w-48', onCl
         };
     }, [itemKey]);
 
+    useLayoutEffect(() => {
+        if (!shouldRender) return;
+        updatePosition();
+    }, [shouldRender, itemKey, triggerEl]);
+
     useEffect(() => {
         if (itemKey === null || itemKey === undefined) return undefined;
 
@@ -154,29 +223,52 @@ function AnimatedActionMenu({ item, itemKey, position, widthClass = 'w-48', onCl
             }
         };
 
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [itemKey, onClose]);
+        const handleResize = () => {
+            updatePosition();
+        };
 
-    if (!shouldRender || !lastStateRef.current.item) return null;
+        const handleOutsideClick = (event) => {
+            if (menuRef.current && !menuRef.current.contains(event.target)) {
+                onClose?.();
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('resize', handleResize);
+        document.addEventListener('click', handleOutsideClick);
+
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+            window.removeEventListener('resize', handleResize);
+            document.removeEventListener('click', handleOutsideClick);
+        };
+    }, [itemKey, triggerEl, onClose]);
+
+    if (typeof document === 'undefined' || !shouldRender || !lastStateRef.current.item) return null;
 
     const currentItem = item || lastStateRef.current.item;
-    const currentPos = item ? position : lastStateRef.current.position;
+    const isTopPlacement = menuStyle.placement === 'top';
 
-    return (
+    return createPortal(
         <div
+            ref={menuRef}
             role="menu"
             inert={isVisible ? undefined : ''}
-            style={{ top: `${currentPos.top}px`, left: `${currentPos.left}px` }}
+            style={{ top: `${menuStyle.top}px`, left: `${menuStyle.left}px` }}
             onClick={(event) => event.stopPropagation()}
-            className={`fixed z-[200] ${widthClass} origin-top-right rounded-lg border border-[#E5E7EB] bg-white py-1 text-left shadow-xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none ${
+            className={`fixed z-[9990] ${widthClass} ${
+                isTopPlacement ? 'origin-bottom-right' : 'origin-top-right'
+            } rounded-lg border border-[#E5E7EB] bg-white py-1 text-left shadow-xl transform-gpu transition-[transform,opacity] motion-reduce:transition-none ${
                 isVisible
                     ? 'translate-y-0 scale-100 opacity-100 duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
-                    : '-translate-y-1.5 scale-95 opacity-0 duration-[150ms] ease-in pointer-events-none'
+                    : isTopPlacement
+                      ? 'translate-y-1.5 scale-95 opacity-0 duration-[150ms] ease-in pointer-events-none'
+                      : '-translate-y-1.5 scale-95 opacity-0 duration-[150ms] ease-in pointer-events-none'
             }`}
         >
             {children(currentItem)}
-        </div>
+        </div>,
+        document.body
     );
 }
 
@@ -231,7 +323,7 @@ export default function UsersIndex({
 
     const [searchQuery, setSearchQuery] = useState('');
     const [activeDropdown, setActiveDropdown] = useState(null);
-    const [dropdownPos, setDropdownPos] = useState({ top: 0, left: 0 });
+    const [dropdownTriggerEl, setDropdownTriggerEl] = useState(null);
 
     const [currentPage, setCurrentPage] = useState(1);
     const itemsPerPage = 10;
@@ -245,6 +337,10 @@ export default function UsersIndex({
 
     const { flash, auth } = usePage().props;
     const [toast, setToast] = useState(null);
+
+    // Nilai ini berasal dari backend, bukan pemeriksaan email di frontend.
+    const isProtectedSuperadmin = (user) =>
+        user?.is_protected_superadmin === true;
 
     useEffect(() => {
         setMounted(true);
@@ -293,10 +389,15 @@ export default function UsersIndex({
         return () => window.clearTimeout(timer);
     }, [toast]);
 
+    const closeDropdown = () => {
+        setActiveDropdown(null);
+        setDropdownTriggerEl(null);
+    };
+
     const switchTab = (nextTab) => {
         if (nextTab === activeTab) return;
 
-        setActiveDropdown(null);
+        closeDropdown();
         setCurrentPage(1);
 
         if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -342,7 +443,7 @@ export default function UsersIndex({
     }, [searchQuery]);
 
     useEffect(() => {
-        const handleScroll = () => setActiveDropdown(null);
+        const handleScroll = () => closeDropdown();
         window.addEventListener('scroll', handleScroll, true);
         return () => window.removeEventListener('scroll', handleScroll, true);
     }, []);
@@ -350,18 +451,12 @@ export default function UsersIndex({
     const toggleDropdown = (id, e) => {
         e.stopPropagation();
         if (activeDropdown === id) {
-            setActiveDropdown(null);
+            closeDropdown();
         } else {
-            const rect = e.currentTarget.getBoundingClientRect();
-            setDropdownPos({
-                top: Math.min(rect.bottom + 4, Math.max(12, window.innerHeight - 240)),
-                left: Math.min(Math.max(16, rect.right - 192), Math.max(16, window.innerWidth - 208)),
-            });
+            setDropdownTriggerEl(e.currentTarget);
             setActiveDropdown(id);
         }
     };
-
-    const closeDropdown = () => setActiveDropdown(null);
 
     const activeDropdownUser = useMemo(
         () => safeUsers.find((item) => item.id === activeDropdown) || null,
@@ -375,6 +470,16 @@ export default function UsersIndex({
     };
 
     const handleEditUser = (user) => {
+        if (isProtectedSuperadmin(user)) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: 'Akun Superadmin whitelist hanya dapat dilihat.',
+            });
+            closeDropdown();
+            return;
+        }
+
         setSelectedUser(user);
         setShowFormModal(true);
         closeDropdown();
@@ -387,6 +492,16 @@ export default function UsersIndex({
     };
 
     const handleDeleteClick = (user) => {
+        if (isProtectedSuperadmin(user)) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: 'Akun Superadmin whitelist tidak dapat diubah statusnya.',
+            });
+            closeDropdown();
+            return;
+        }
+
         setSelectedUser(user);
         setShowDeleteModal(true);
         closeDropdown();
@@ -403,22 +518,23 @@ export default function UsersIndex({
     const handleConfirmDeactivate = () => {
         if (!selectedUser || deleteProcessing) return;
 
-        if (String(auth?.user?.id) === String(selectedUser.id)) {
+        // Pertahanan tambahan di frontend; backend tetap menjadi otoritas utama.
+        if (isProtectedSuperadmin(selectedUser)) {
             setToast({
                 id: Date.now(),
                 type: 'error',
-                message: 'Anda tidak dapat menonaktifkan akun sendiri.',
+                message: 'Akun Superadmin whitelist tidak dapat dinonaktifkan.',
             });
             setShowDeleteModal(false);
             setSelectedUser(null);
             return;
         }
 
-        if (selectedUser.role === 'superadmin') {
+        if (String(auth?.user?.id) === String(selectedUser.id)) {
             setToast({
                 id: Date.now(),
                 type: 'error',
-                message: 'Akun Superadmin tidak bisa dinonaktifkan.',
+                message: 'Anda tidak dapat menonaktifkan akun sendiri.',
             });
             setShowDeleteModal(false);
             setSelectedUser(null);
@@ -741,8 +857,7 @@ export default function UsersIndex({
                                         <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[#F9FAFB] p-3 text-xs">
                                             <div className="min-w-0">
                                                 <dt className="text-[10px] text-[#7F8C8D]">Status</dt>
-                                                <dd className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${u.is_active ? 'bg-[#E6F4EA] text-[#1E8E3E]' : 'bg-[#FCEBEC] text-[#D92020]'}`}>
-                                                    <span className={`h-1.5 w-1.5 rounded-full ${u.is_active ? 'bg-[#1E8E3E]' : 'bg-[#D92020]'}`} />
+                                                <dd className={`mt-1 inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${u.is_active ? 'bg-[#E6F4EA] text-[#1E8E3E]' : 'bg-[#FCEBEC] text-[#D92020]'}`}>
                                                     {u.is_active ? 'Aktif' : 'Nonaktif'}
                                                 </dd>
                                             </div>
@@ -820,8 +935,7 @@ export default function UsersIndex({
                                                             {u.created_at ? new Date(u.created_at).toLocaleString('id-ID') : '-'}
                                                         </td>
                                                         <td className="px-6 py-4">
-                                                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F4EA] px-2.5 py-1 text-[10px] font-semibold text-[#1E8E3E]">
-                                                                <span className="h-1.5 w-1.5 rounded-full bg-[#1E8E3E]" />
+                                                            <span className="inline-flex items-center rounded-full bg-[#E6F4EA] px-2.5 py-1 text-[10px] font-semibold text-[#1E8E3E]">
                                                                 Aktif
                                                             </span>
                                                         </td>
@@ -829,8 +943,7 @@ export default function UsersIndex({
                                                 ) : (
                                                     <>
                                                         <td className="px-6 py-4">
-                                                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FCEBEC] px-2.5 py-1 text-[10px] font-semibold text-[#D92020]">
-                                                                <span className="h-1.5 w-1.5 rounded-full bg-[#D92020]" />
+                                                            <span className="inline-flex items-center rounded-full bg-[#FCEBEC] px-2.5 py-1 text-[10px] font-semibold text-[#D92020]">
                                                                 Nonaktif
                                                             </span>
                                                         </td>
@@ -933,12 +1046,13 @@ export default function UsersIndex({
             <AnimatedActionMenu
                 item={activeDropdownUser}
                 itemKey={activeDropdown}
-                position={dropdownPos}
+                triggerEl={dropdownTriggerEl}
                 widthClass="w-48"
                 onClose={closeDropdown}
             >
                 {(u) => (
                     <>
+                        {/* Semua akun tetap dapat dilihat. */}
                         <button
                             type="button"
                             role="menuitem"
@@ -952,44 +1066,49 @@ export default function UsersIndex({
                             Lihat Profil
                         </button>
 
-                        <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => handleEditUser(u)}
-                            className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] hover:text-[#8B0F14]"
-                        >
-                            <svg className="h-4 w-4 text-[#7F8C8D]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                            Edit Profil
-                        </button>
+                        {/* Akun whitelist hanya memiliki aksi lihat profil. */}
+                        {!isProtectedSuperadmin(u) && (
+                            <>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => handleEditUser(u)}
+                                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-[#262626] transition hover:bg-[#F5F5F5] hover:text-[#8B0F14]"
+                                >
+                                    <svg className="h-4 w-4 text-[#7F8C8D]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                    </svg>
+                                    Edit Profil
+                                </button>
 
-                        <hr className="my-1 border-[#E5E7EB]" />
+                                <hr className="my-1 border-[#E5E7EB]" />
 
-                        {u.is_active ? (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => handleDeleteClick(u)}
-                                className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#D92020] transition hover:bg-[#FCEBEC]"
-                            >
-                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                                </svg>
-                                Nonaktifkan Akun
-                            </button>
-                        ) : (
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => handleDeleteClick(u)}
-                                className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#1E8E3E] transition hover:bg-[#E6F4EA]"
-                            >
-                                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                                Aktifkan Kembali
-                            </button>
+                                {u.is_active ? (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => handleDeleteClick(u)}
+                                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#D92020] transition hover:bg-[#FCEBEC]"
+                                    >
+                                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                                        </svg>
+                                        Nonaktifkan Akun
+                                    </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        role="menuitem"
+                                        onClick={() => handleDeleteClick(u)}
+                                        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-[#1E8E3E] transition hover:bg-[#E6F4EA]"
+                                    >
+                                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        Aktifkan Kembali
+                                    </button>
+                                )}
+                            </>
                         )}
                     </>
                 )}
@@ -1149,4 +1268,4 @@ export default function UsersIndex({
         </div>
     );
 }
-UsersIndex.layout = (page) => <SuperadminLayout>{page}</SuperadminLayout>;
+UsersIndex.layout = (page) => <SuperadminLayout>{page}</SuperadminLayout>;  

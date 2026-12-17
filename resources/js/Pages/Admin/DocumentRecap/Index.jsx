@@ -55,6 +55,27 @@ const BAR_SHADES = [
   'bg-[#DC6B70]',
 ];
 
+function getPaginationItems(currentPage, totalPages) {
+  if (totalPages <= 13) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+
+  const endPages = [totalPages - 1, totalPages];
+
+  if (currentPage <= 7) {
+    return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, '...', ...endPages];
+  }
+
+  if (currentPage >= totalPages - 6) {
+    const startTail = totalPages - 9;
+    const tailPages = Array.from({ length: 10 }, (_, index) => startTail + index);
+    return [1, 2, '...', ...tailPages];
+  }
+
+  const middlePages = Array.from({ length: 7 }, (_, index) => currentPage - 3 + index);
+  return [1, 2, '...', ...middlePages, '...', ...endPages];
+}
+
 function getNiceScaleMax(maxVal) {
   if (maxVal <= 0) return 30;
   if (maxVal <= 15) return Math.max(3, Math.ceil(maxVal / 3) * 3);
@@ -222,13 +243,673 @@ function LoadingIcon({ className = 'h-4 w-4 text-white' }) {
   );
 }
 
-function escapeHtml(value) {
+// =============================================================================
+// NATIVE PDF 1.4 BINARY GENERATOR (DIRECT .PDF DOWNLOAD WITHOUT PRINT DIALOG)
+// =============================================================================
+function sanitizePdfText(value) {
   return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2026/g, '...')
+    .replace(/\u00B7/g, '|')
+    .replace(/\r?\n/g, ' ')
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ');
+}
+
+function escapePdfLiteral(value) {
+  return sanitizePdfText(value)
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+}
+
+function estimatePdfTextWidth(text, fontSize, isBold = false, isMono = false) {
+  const clean = sanitizePdfText(text);
+  if (isMono) {
+    return clean.length * fontSize * 0.6;
+  }
+  let units = 0;
+  for (let i = 0; i < clean.length; i += 1) {
+    const ch = clean[i];
+    if ('iIl1.,:;|!\'` '.includes(ch)) {
+      units += 0.3;
+    } else if ('mwMW@%#'.includes(ch)) {
+      units += 0.84;
+    } else if (ch >= 'A' && ch <= 'Z') {
+      units += isBold ? 0.68 : 0.63;
+    } else if (ch >= '0' && ch <= '9') {
+      units += 0.56;
+    } else {
+      units += isBold ? 0.56 : 0.52;
+    }
+  }
+  return units * fontSize;
+}
+
+function wrapPdfLines(text, maxWidth, fontSize, isBold = false, isMono = false) {
+  const clean = sanitizePdfText(text).trim();
+  if (!clean) return ['-'];
+
+  const words = clean.split(/\s+/);
+  const lines = [];
+  let currentLine = '';
+
+  const pushBrokenWord = (word) => {
+    let chunk = '';
+    for (let i = 0; i < word.length; i += 1) {
+      const candidate = chunk + word[i];
+      if (estimatePdfTextWidth(candidate, fontSize, isBold, isMono) <= maxWidth || chunk.length === 0) {
+        chunk = candidate;
+      } else {
+        lines.push(chunk);
+        chunk = word[i];
+      }
+    }
+    return chunk;
+  };
+
+  words.forEach((word) => {
+    const candidate = currentLine ? `${currentLine} ${word}` : word;
+    if (estimatePdfTextWidth(candidate, fontSize, isBold, isMono) <= maxWidth) {
+      currentLine = candidate;
+    } else if (!currentLine) {
+      currentLine = pushBrokenWord(word);
+    } else {
+      lines.push(currentLine);
+      if (estimatePdfTextWidth(word, fontSize, isBold, isMono) <= maxWidth) {
+        currentLine = word;
+      } else {
+        currentLine = pushBrokenWord(word);
+      }
+    }
+  });
+
+  if (currentLine) {
+    lines.push(currentLine);
+  }
+
+  return lines.length > 0 ? lines : ['-'];
+}
+
+function rgbToPdfFill(rgb) {
+  return `${(rgb[0] / 255).toFixed(3)} ${(rgb[1] / 255).toFixed(3)} ${(rgb[2] / 255).toFixed(3)} rg`;
+}
+
+function rgbToPdfStroke(rgb) {
+  return `${(rgb[0] / 255).toFixed(3)} ${(rgb[1] / 255).toFixed(3)} ${(rgb[2] / 255).toFixed(3)} RG`;
+}
+
+function generateRecapPdfBytes({
+  bidang,
+  periodLabel,
+  printedAt,
+  searchQuery,
+  exportRecap,
+  exportLogsList,
+  pct,
+}) {
+  const PAGE_W = 595.28;
+  const PAGE_H = 841.89;
+  const MARGIN = 36;
+  const CONTENT_W = PAGE_W - MARGIN * 2;
+  const BOTTOM_LIMIT = PAGE_H - 44;
+
+  const COLORS = {
+    maroon: [139, 15, 20],
+    maroonSoft: [252, 235, 236],
+    dark: [38, 38, 38],
+    body: [82, 82, 82],
+    muted: [127, 140, 141],
+    border: [229, 231, 235],
+    zebra: [249, 250, 251],
+    headerGray: [243, 244, 246],
+    white: [255, 255, 255],
+    green: [30, 142, 62],
+    greenSoft: [234, 246, 238],
+    red: [217, 32, 32],
+    redSoft: [253, 236, 236],
+  };
+
+  const pages = [[]];
+  let cursorY = MARGIN;
+
+  const currentOps = () => pages[pages.length - 1];
+  const toY = (topY) => (PAGE_H - topY).toFixed(2);
+
+  const drawRect = (x, topY, w, h, { fill = null, stroke = null, lineWidth = 0.6 } = {}) => {
+    const ops = currentOps();
+    ops.push('q');
+    if (fill) ops.push(rgbToPdfFill(fill));
+    if (stroke) {
+      ops.push(`${lineWidth.toFixed(2)} w`);
+      ops.push(rgbToPdfStroke(stroke));
+    }
+    const opCode = fill && stroke ? 'B' : fill ? 'f' : 'S';
+    ops.push(`${x.toFixed(2)} ${(PAGE_H - topY - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re ${opCode}`);
+    ops.push('Q');
+  };
+
+  const drawLine = (x1, topY1, x2, topY2, stroke = COLORS.border, lineWidth = 0.6) => {
+    const ops = currentOps();
+    ops.push('q');
+    ops.push(`${lineWidth.toFixed(2)} w`);
+    ops.push(rgbToPdfStroke(stroke));
+    ops.push(`${x1.toFixed(2)} ${toY(topY1)} m ${x2.toFixed(2)} ${toY(topY2)} l S`);
+    ops.push('Q');
+  };
+
+  const drawText = (
+    text,
+    x,
+    baselineTopY,
+    { font = 'F1', size = 9, color = COLORS.dark, align = 'left', colWidth = 0 } = {}
+  ) => {
+    const isBold = font === 'F2' || font === 'F4';
+    const isMono = font === 'F3' || font === 'F4';
+    const textW = estimatePdfTextWidth(text, size, isBold, isMono);
+
+    let drawX = x;
+    if (align === 'center' && colWidth > 0) {
+      drawX = x + Math.max(0, (colWidth - textW) / 2);
+    } else if (align === 'right' && colWidth > 0) {
+      drawX = x + Math.max(0, colWidth - textW);
+    }
+
+    const ops = currentOps();
+    ops.push('BT');
+    ops.push(`/${font} ${size.toFixed(1)} Tf`);
+    ops.push(rgbToPdfFill(color));
+    ops.push(`${drawX.toFixed(2)} ${toY(baselineTopY)} Td`);
+    ops.push(`(${escapePdfLiteral(text)}) Tj`);
+    ops.push('ET');
+  };
+
+  const startNewPage = () => {
+    pages.push([]);
+    cursorY = MARGIN;
+  };
+
+  const ensureSpace = (neededHeight, onPageBreak = null) => {
+    if (cursorY + neededHeight > BOTTOM_LIMIT) {
+      startNewPage();
+      if (typeof onPageBreak === 'function') {
+        onPageBreak();
+      }
+    }
+  };
+
+  const drawSectionTitle = (title) => {
+    ensureSpace(34);
+    drawText(title.toUpperCase(), MARGIN, cursorY + 11, {
+      font: 'F2',
+      size: 9,
+      color: COLORS.dark,
+    });
+    cursorY += 17;
+  };
+
+  const drawTable = ({ columns, rows, emptyMessage }) => {
+    const headerHeight = 22;
+
+    const renderHeader = () => {
+      drawRect(MARGIN, cursorY, CONTENT_W, headerHeight, {
+        fill: COLORS.maroon,
+        stroke: COLORS.maroon,
+      });
+
+      let colX = MARGIN;
+      columns.forEach((col) => {
+        drawText(col.header.toUpperCase(), colX + 6, cursorY + 14.5, {
+          font: 'F2',
+          size: 7.5,
+          color: COLORS.white,
+          align: col.align || 'left',
+          colWidth: col.width - 12,
+        });
+        colX += col.width;
+      });
+
+      cursorY += headerHeight;
+    };
+
+    ensureSpace(headerHeight + 24);
+    renderHeader();
+
+    if (!rows || rows.length === 0) {
+      const emptyH = 26;
+      ensureSpace(emptyH, renderHeader);
+      drawRect(MARGIN, cursorY, CONTENT_W, emptyH, {
+        fill: COLORS.white,
+        stroke: COLORS.border,
+      });
+      drawText(emptyMessage || 'Tidak ada data.', MARGIN + 6, cursorY + 16, {
+        font: 'F1',
+        size: 8.5,
+        color: COLORS.muted,
+        align: 'center',
+        colWidth: CONTENT_W - 12,
+      });
+      cursorY += emptyH;
+      return;
+    }
+
+    rows.forEach((rowCells, rowIndex) => {
+      const cellLayouts = columns.map((col, colIdx) => {
+        const cell = rowCells[colIdx] || {};
+        const primaryFont = cell.mono ? (cell.bold ? 'F4' : 'F3') : cell.bold ? 'F2' : 'F1';
+        const primarySize = cell.size || 8.2;
+        const innerW = Math.max(16, col.width - 12);
+
+        if (cell.badge) {
+          return {
+            cell,
+            primaryFont,
+            primarySize,
+            lines: [sanitizePdfText(cell.text || '-')],
+            subLines: [],
+            neededHeight: 22,
+          };
+        }
+
+        const lines = wrapPdfLines(
+          cell.text ?? '-',
+          innerW,
+          primarySize,
+          cell.bold,
+          cell.mono
+        );
+        const subLines = cell.sub
+          ? wrapPdfLines(cell.sub, innerW, 7.2, false, Boolean(cell.subMono))
+          : [];
+
+        const primaryBlockH = lines.length * (primarySize + 2.6);
+        const subBlockH = subLines.length > 0 ? subLines.length * 9.5 + 1.5 : 0;
+        const neededHeight = Math.max(21, primaryBlockH + subBlockH + 9);
+
+        return {
+          cell,
+          primaryFont,
+          primarySize,
+          lines,
+          subLines,
+          neededHeight,
+        };
+      });
+
+      const rowHeight = Math.max(...cellLayouts.map((layout) => layout.neededHeight));
+      ensureSpace(rowHeight, renderHeader);
+
+      const bgColor = rowIndex % 2 === 0 ? COLORS.white : COLORS.zebra;
+      drawRect(MARGIN, cursorY, CONTENT_W, rowHeight, {
+        fill: bgColor,
+        stroke: COLORS.border,
+      });
+
+      let colX = MARGIN;
+      columns.forEach((col, colIdx) => {
+        if (colIdx > 0) {
+          drawLine(colX, cursorY, colX, cursorY + rowHeight, COLORS.border, 0.5);
+        }
+
+        const layout = cellLayouts[colIdx];
+        const { cell, primaryFont, primarySize, lines, subLines } = layout;
+
+        if (cell.badge) {
+          const isValid = cell.badge === 'Valid';
+          const pillW = Math.min(col.width - 10, 54);
+          const pillH = 14;
+          const pillX = colX + (col.width - pillW) / 2;
+          const pillY = cursorY + (rowHeight - pillH) / 2;
+
+          drawRect(pillX, pillY, pillW, pillH, {
+            fill: isValid ? COLORS.greenSoft : COLORS.redSoft,
+            stroke: isValid ? COLORS.green : COLORS.red,
+            lineWidth: 0.6,
+          });
+          drawText(cell.text || '-', pillX, pillY + 10.2, {
+            font: 'F2',
+            size: 7.2,
+            color: isValid ? COLORS.green : COLORS.red,
+            align: 'center',
+            colWidth: pillW,
+          });
+        } else {
+          let textY = cursorY + 12.5;
+          lines.forEach((line) => {
+            drawText(line, colX + 6, textY, {
+              font: primaryFont,
+              size: primarySize,
+              color: cell.color || COLORS.dark,
+              align: col.align || 'left',
+              colWidth: col.width - 12,
+            });
+            textY += primarySize + 2.6;
+          });
+
+          if (subLines.length > 0) {
+            textY += 0.5;
+            subLines.forEach((subLine) => {
+              drawText(subLine, colX + 6, textY, {
+                font: cell.subMono ? 'F3' : 'F1',
+                size: 7.2,
+                color: COLORS.muted,
+                align: col.align || 'left',
+                colWidth: col.width - 12,
+              });
+              textY += 9.5;
+            });
+          }
+        }
+
+        colX += col.width;
+      });
+
+      cursorY += rowHeight;
+    });
+  };
+
+  // ---------------------------------------------------------------------------
+  // 1. KOP INSTANSI
+  // ---------------------------------------------------------------------------
+  drawRect(MARGIN, cursorY, 34, 34, { fill: COLORS.maroon });
+  drawText('SV', MARGIN, cursorY + 22, {
+    font: 'F2',
+    size: 13,
+    color: COLORS.white,
+    align: 'center',
+    colWidth: 34,
+  });
+
+  drawText('SIVALDEN', MARGIN + 44, cursorY + 14, {
+    font: 'F2',
+    size: 13.5,
+    color: COLORS.dark,
+  });
+  drawText('Sistem Validasi Dokumen Elektronik - Pemerintah Kota Denpasar', MARGIN + 44, cursorY + 28, {
+    font: 'F1',
+    size: 8.2,
+    color: COLORS.muted,
+  });
+
+  const metaColW = 195;
+  const metaColX = PAGE_W - MARGIN - metaColW;
+  drawText(`Unit: ${bidang}`, metaColX, cursorY + 14, {
+    font: 'F2',
+    size: 8.2,
+    color: COLORS.body,
+    align: 'right',
+    colWidth: metaColW,
+  });
+  drawText(`Dicetak: ${printedAt} WITA`, metaColX, cursorY + 28, {
+    font: 'F1',
+    size: 8,
+    color: COLORS.muted,
+    align: 'right',
+    colWidth: metaColW,
+  });
+
+  cursorY += 42;
+  drawLine(MARGIN, cursorY, PAGE_W - MARGIN, cursorY, COLORS.maroon, 2.2);
+  cursorY += 12;
+
+  // ---------------------------------------------------------------------------
+  // 2. HEADER LAPORAN & PERIODE
+  // ---------------------------------------------------------------------------
+  const filterNote = searchQuery?.trim()
+    ? ` | Filter: "${searchQuery.trim()}"`
+    : '';
+  drawRect(MARGIN, cursorY, CONTENT_W, 42, {
+    fill: COLORS.zebra,
+    stroke: COLORS.border,
+  });
+  drawRect(MARGIN, cursorY, 4, 42, { fill: COLORS.maroon });
+
+  drawText('Laporan Rekapitulasi & Log Aktivitas Dokumen', MARGIN + 14, cursorY + 17, {
+    font: 'F2',
+    size: 11,
+    color: COLORS.dark,
+  });
+  drawText(`Periode Data: ${periodLabel}${filterNote}`, MARGIN + 14, cursorY + 31, {
+    font: 'F1',
+    size: 8.5,
+    color: COLORS.muted,
+  });
+  drawText(`Total ${exportLogsList.length.toLocaleString('id-ID')} Log Aktivitas`, PAGE_W - MARGIN - 150, cursorY + 24, {
+    font: 'F2',
+    size: 8.5,
+    color: COLORS.maroon,
+    align: 'right',
+    colWidth: 138,
+  });
+
+  cursorY += 54;
+
+  // ---------------------------------------------------------------------------
+  // 3. KARTU RINGKASAN STATISTIK (3 KOLOM)
+  // ---------------------------------------------------------------------------
+  const cardGap = 10;
+  const cardW = (CONTENT_W - cardGap * 2) / 3;
+  const cardH = 56;
+  const statCards = [
+    {
+      label: 'TOTAL DOKUMEN',
+      value: exportRecap.total.toLocaleString('id-ID'),
+      desc: 'Secara Keseluruhan',
+      color: COLORS.maroon,
+    },
+    {
+      label: 'DOKUMEN VALID',
+      value: exportRecap.valid.toLocaleString('id-ID'),
+      desc: `${pct(exportRecap.valid, exportRecap.total)} dari total dokumen`,
+      color: COLORS.green,
+    },
+    {
+      label: 'DOKUMEN DICABUT',
+      value: exportRecap.revoked.toLocaleString('id-ID'),
+      desc: `${pct(exportRecap.revoked, exportRecap.total)} dari total dokumen`,
+      color: COLORS.red,
+    },
+  ];
+
+  statCards.forEach((card, idx) => {
+    const x = MARGIN + idx * (cardW + cardGap);
+    drawRect(x, cursorY, cardW, cardH, {
+      fill: COLORS.white,
+      stroke: COLORS.border,
+    });
+    drawRect(x, cursorY, cardW, 3, { fill: card.color });
+
+    drawText(card.label, x + 10, cursorY + 15, {
+      font: 'F2',
+      size: 7.2,
+      color: COLORS.muted,
+    });
+    drawText(card.value, x + 10, cursorY + 34, {
+      font: 'F2',
+      size: 15,
+      color: card.color,
+    });
+    drawText(card.desc, x + 10, cursorY + 47, {
+      font: 'F1',
+      size: 7.5,
+      color: COLORS.muted,
+    });
+  });
+
+  cursorY += cardH + 18;
+
+  // ---------------------------------------------------------------------------
+  // 4. TABEL VERIFIKASI TERBANYAK
+  // ---------------------------------------------------------------------------
+  const exportTopValidated = (exportRecap.topValidated || []).map((item) => ({
+    ...item,
+    verifications: Number(item.verifications ?? item.checks ?? 0),
+  }));
+
+  drawSectionTitle('1. Statistik Verifikasi Terbanyak');
+  drawTable({
+    columns: [
+      { header: 'No', width: 32, align: 'center' },
+      { header: 'Nomor Dokumen', width: 155, align: 'left' },
+      { header: 'Judul Dokumen', width: 241.28, align: 'left' },
+      { header: 'Verifikasi', width: 95, align: 'right' },
+    ],
+    rows: exportTopValidated.map((item, idx) => [
+      { text: String(idx + 1), color: COLORS.muted },
+      { text: item.document_number || '-', mono: true, bold: true, color: COLORS.maroon },
+      { text: item.title || '-', bold: true },
+      { text: `${item.verifications.toLocaleString('id-ID')}x`, bold: true },
+    ]),
+    emptyMessage: 'Belum ada riwayat verifikasi validitas pada periode ini.',
+  });
+
+  cursorY += 16;
+
+  // ---------------------------------------------------------------------------
+  // 5. TABEL REKAPITULASI PER KATEGORI
+  // ---------------------------------------------------------------------------
+  drawSectionTitle('2. Rekapitulasi per Kategori Dokumen');
+  drawTable({
+    columns: [
+      { header: 'No', width: 32, align: 'center' },
+      { header: 'Kategori Dokumen', width: 311.28, align: 'left' },
+      { header: 'Jumlah', width: 90, align: 'right' },
+      { header: 'Persentase', width: 90, align: 'right' },
+    ],
+    rows: (exportRecap.cats || []).map(([label, value], idx) => [
+      { text: String(idx + 1), color: COLORS.muted },
+      { text: label || '-', bold: true },
+      { text: Number(value || 0).toLocaleString('id-ID'), bold: true },
+      { text: pct(value, exportRecap.total), color: COLORS.body },
+    ]),
+    emptyMessage: 'Belum ada data kategori dokumen pada periode ini.',
+  });
+
+  cursorY += 16;
+
+  // ---------------------------------------------------------------------------
+  // 6. TABEL LOG AKTIVITAS DOKUMEN TERBARU
+  // ---------------------------------------------------------------------------
+  drawSectionTitle('3. Aktivitas Dokumen Terbaru');
+  drawTable({
+    columns: [
+      { header: 'No', width: 30, align: 'center' },
+      { header: 'Dokumen & Kategori', width: 173.28, align: 'left' },
+      { header: 'Aktivitas', width: 98, align: 'left' },
+      { header: 'Pelaksana', width: 82, align: 'left' },
+      { header: 'Waktu', width: 78, align: 'left' },
+      { header: 'Status', width: 62, align: 'center' },
+    ],
+    rows: exportLogsList.map((log, idx) => [
+      { text: String(idx + 1), color: COLORS.muted },
+      { text: log.document || '-', sub: log.category || '-', bold: true },
+      { text: log.action || '-', color: COLORS.body },
+      { text: log.actor || '-', color: COLORS.body },
+      { text: log.date || '-', size: 7.5, color: COLORS.muted },
+      { text: log.status || '-', badge: log.status || 'Dicabut' },
+    ]),
+    emptyMessage: 'Tidak ada data aktivitas dokumen yang sesuai filter.',
+  });
+
+  // ---------------------------------------------------------------------------
+  // 7. FOOTER HALAMAN PADA SETIAP HALAMAN
+  // ---------------------------------------------------------------------------
+  const totalPagesCount = pages.length;
+  pages.forEach((pageOps, pageIdx) => {
+    const footerTopY = PAGE_H - 30;
+    pageOps.push('q');
+    pageOps.push('0.60 w');
+    pageOps.push(rgbToPdfStroke(COLORS.border));
+    pageOps.push(`${MARGIN.toFixed(2)} ${(PAGE_H - footerTopY).toFixed(2)} m ${(PAGE_W - MARGIN).toFixed(2)} ${(PAGE_H - footerTopY).toFixed(2)} l S`);
+    pageOps.push('Q');
+
+    const leftText = 'Dihasilkan otomatis oleh SIVALDEN - Diskominfos Kota Denpasar';
+    const rightText = `Halaman ${pageIdx + 1} dari ${totalPagesCount}`;
+    const rightW = estimatePdfTextWidth(rightText, 7.5, true, false);
+
+    pageOps.push('BT');
+    pageOps.push('/F1 7.5 Tf');
+    pageOps.push(rgbToPdfFill(COLORS.muted));
+    pageOps.push(`${MARGIN.toFixed(2)} ${(PAGE_H - (footerTopY + 12)).toFixed(2)} Td`);
+    pageOps.push(`(${escapePdfLiteral(leftText)}) Tj`);
+    pageOps.push('ET');
+
+    pageOps.push('BT');
+    pageOps.push('/F2 7.5 Tf');
+    pageOps.push(rgbToPdfFill(COLORS.body));
+    pageOps.push(`${(PAGE_W - MARGIN - rightW).toFixed(2)} ${(PAGE_H - (footerTopY + 12)).toFixed(2)} Td`);
+    pageOps.push(`(${escapePdfLiteral(rightText)}) Tj`);
+    pageOps.push('ET');
+  });
+
+  // ---------------------------------------------------------------------------
+  // 8. SERIALIZE PDF 1.4 OBJECTS & XREF TABLE
+  // ---------------------------------------------------------------------------
+  const objects = [];
+  const addObject = (body) => {
+    objects.push(body);
+    return objects.length;
+  };
+
+  const catalogObjId = addObject('');
+  const pagesObjId = addObject('');
+  const fontF1Id = addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  const fontF2Id = addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const fontF3Id = addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>');
+  const fontF4Id = addObject('<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>');
+
+  const pageObjectIds = [];
+  pages.forEach((pageOps) => {
+    const streamContent = `${pageOps.join('\n')}\n`;
+    const contentObjId = addObject(`<< /Length ${streamContent.length} >>\nstream\n${streamContent}endstream`);
+    const pageObjId = addObject(
+      `<< /Type /Page /Parent ${pagesObjId} 0 R /MediaBox [0 0 ${PAGE_W.toFixed(2)} ${PAGE_H.toFixed(2)}] /Resources << /Font << /F1 ${fontF1Id} 0 R /F2 ${fontF2Id} 0 R /F3 ${fontF3Id} 0 R /F4 ${fontF4Id} 0 R >> >> /Contents ${contentObjId} 0 R >>`
+    );
+    pageObjectIds.push(pageObjId);
+  });
+
+  objects[catalogObjId - 1] = `<< /Type /Catalog /Pages ${pagesObjId} 0 R >>`;
+  objects[pagesObjId - 1] = `<< /Type /Pages /Kids [${pageObjectIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageObjectIds.length} >>`;
+
+  const encoder = new TextEncoder();
+  const chunks = [];
+  const offsets = [0];
+  let byteOffset = 0;
+
+  const pushStr = (str) => {
+    const bytes = encoder.encode(str);
+    chunks.push(bytes);
+    byteOffset += bytes.length;
+  };
+
+  pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+
+  objects.forEach((objBody, idx) => {
+    offsets.push(byteOffset);
+    pushStr(`${idx + 1} 0 obj\n${objBody}\nendobj\n`);
+  });
+
+  const xrefStart = byteOffset;
+  pushStr(`xref\n0 ${objects.length + 1}\n`);
+  pushStr('0000000000 65535 f \n');
+  for (let i = 1; i <= objects.length; i += 1) {
+    pushStr(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+  }
+
+  pushStr(
+    `trailer\n<< /Size ${objects.length + 1} /Root ${catalogObjId} 0 R >>\nstartxref\n${xrefStart}\n%%EOF`
+  );
+
+  const totalLength = chunks.reduce((sum, arr) => sum + arr.length, 0);
+  const result = new Uint8Array(totalLength);
+  let writePos = 0;
+  chunks.forEach((arr) => {
+    result.set(arr, writePos);
+    writePos += arr.length;
+  });
+
+  return result;
 }
 
 function parseLogTimestamp(log) {
@@ -444,6 +1125,10 @@ export default function DocumentRecapIndex({ recapData, logs = [] }) {
   const totalPages = Math.max(1, Math.ceil(filteredLogs.length / itemsPerPage));
   const startIndex = (currentPage - 1) * itemsPerPage;
   const paginatedLogs = filteredLogs.slice(startIndex, startIndex + itemsPerPage);
+  const paginationItems = useMemo(
+    () => getPaginationItems(currentPage, totalPages),
+    [currentPage, totalPages]
+  );
 
   useEffect(() => {
     setCurrentPage(1);
@@ -883,366 +1568,55 @@ export default function DocumentRecapIndex({ recapData, logs = [] }) {
     }
   };
 
-  // --- EXPORT PDF (Layout A4 Terstruktur Menyerupai Sistem) ---
+  // --- EXPORT PDF (.pdf LANGSUNG UNDUH TANPA DIALOG PRINT) ---
   const handleExportPdf = () => {
     setExportingFormat('pdf');
 
-    const periodLabel = PERIOD_LABELS[exportPeriod] || exportPeriod;
-    const printedAt = new Date().toLocaleString('id-ID', {
-      dateStyle: 'long',
-      timeStyle: 'short',
-    });
+    try {
+      const periodLabel = PERIOD_LABELS[exportPeriod] || exportPeriod;
+      const printedAt = new Date().toLocaleString('id-ID', {
+        dateStyle: 'long',
+        timeStyle: 'short',
+      });
 
-    const catRowsHtml =
-      exportRecap.cats.length > 0
-        ? exportRecap.cats
-            .map(
-              ([label, value], idx) => `
-                <tr>
-                  <td class="center">${idx + 1}</td>
-                  <td>${escapeHtml(label)}</td>
-                  <td class="right bold">${value.toLocaleString('id-ID')}</td>
-                  <td class="right muted">${pct(value, exportRecap.total)}</td>
-                </tr>
-              `
-            )
-            .join('')
-        : `
-          <tr>
-            <td colspan="4" class="center muted" style="padding: 12px;">
-              Belum ada data kategori dokumen.
-            </td>
-          </tr>
-        `;
+      const pdfBytes = generateRecapPdfBytes({
+        bidang,
+        periodLabel,
+        printedAt,
+        searchQuery,
+        exportRecap,
+        exportLogsList,
+        pct,
+      });
 
-    const exportTopValidated = (exportRecap.topValidated || []).map((item) => ({
-      ...item,
-      verifications: Number(item.verifications ?? item.checks ?? 0),
-    }));
-    const topValidatedRowsHtml =
-      exportTopValidated.length > 0
-        ? exportTopValidated
-            .map(
-              (item, idx) => `
-                <tr>
-                  <td class="center">${idx + 1}</td>
-                  <td>
-                    <div class="bold">${escapeHtml(item.title)}</div>
-                    <div class="sub mono">${escapeHtml(item.document_number)}</div>
-                  </td>
-                  <td class="right bold nowrap">${item.verifications.toLocaleString('id-ID')} verifikasi</td>
-                </tr>
-              `
-            )
-            .join('')
-        : `
-          <tr>
-            <td colspan="3" class="center muted" style="padding: 12px;">
-              Belum ada riwayat verifikasi validitas.
-            </td>
-          </tr>
-        `;
+      const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const slugBidang = bidang.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      const dateStamp = new Date().toISOString().slice(0, 10);
 
-    const logRowsHtml =
-      exportLogsList.length > 0
-        ? exportLogsList
-            .map((log, idx) => {
-              const isValid = log.status === 'Valid';
-              return `
-                <tr>
-                  <td class="center">${idx + 1}</td>
-                  <td>
-                    <div class="bold">${escapeHtml(log.document)}</div>
-                    <div class="sub">${escapeHtml(log.category)}</div>
-                  </td>
-                  <td>${escapeHtml(log.action)}</td>
-                  <td>${escapeHtml(log.actor)}</td>
-                  <td class="nowrap muted">${escapeHtml(log.date)}</td>
-                  <td class="center">
-                    <span class="badge ${isValid ? 'badge-valid' : 'badge-revoked'}">
-                      ${escapeHtml(log.status)}
-                    </span>
-                  </td>
-                </tr>
-              `;
-            })
-            .join('')
-        : `
-          <tr>
-            <td colspan="6" class="center muted" style="padding: 16px;">
-              Tidak ada data aktivitas yang sesuai filter.
-            </td>
-          </tr>
-        `;
+      link.href = url;
+      link.download = `rekap-dokumen-${slugBidang}-${exportPeriod}-${dateStamp}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-    const printHtml = `
-      <!DOCTYPE html>
-      <html lang="id">
-      <head>
-        <meta charset="utf-8" />
-        <title>Rekapitulasi Dokumen - ${escapeHtml(bidang)}</title>
-        <style>
-          @page { size: A4 portrait; margin: 14mm; }
-          * { box-sizing: border-box; margin: 0; padding: 0; }
-          body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-            color: #262626;
-            font-size: 10pt;
-            line-height: 1.45;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          .kop {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            border-bottom: 3px solid #8B0F14;
-            padding-bottom: 12px;
-            margin-bottom: 16px;
-          }
-          .kop-brand { display: flex; align-items: center; gap: 10px; }
-          .kop-logo {
-            width: 36px; height: 36px; border-radius: 8px;
-            background: #8B0F14; color: #FFFFFF;
-            display: flex; align-items: center; justify-content: center;
-            font-weight: 800; font-size: 13pt;
-          }
-          .kop-title { font-size: 13pt; font-weight: 800; color: #262626; }
-          .kop-sub { font-size: 8.5pt; color: #7F8C8D; }
-          .kop-meta { text-align: right; font-size: 8.5pt; color: #525252; }
-
-          .report-header {
-            background: #F9FAFB;
-            border: 1px solid #E5E7EB;
-            border-left: 4px solid #8B0F14;
-            border-radius: 6px;
-            padding: 10px 14px;
-            margin-bottom: 16px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-          }
-          .report-header h1 { font-size: 12pt; font-weight: 800; color: #262626; }
-          .report-header p { font-size: 8.5pt; color: #7F8C8D; margin-top: 2px; }
-
-          .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            margin-bottom: 16px;
-          }
-          .stat-box {
-            border: 1px solid #E5E7EB;
-            border-radius: 8px;
-            padding: 10px 12px;
-            background: #FFFFFF;
-          }
-          .stat-label { font-size: 7.5pt; font-weight: 700; text-transform: uppercase; color: #7F8C8D; letter-spacing: 0.04em; }
-          .stat-val { font-size: 16pt; font-weight: 800; margin-top: 4px; }
-          .stat-desc { font-size: 8pt; color: #7F8C8D; margin-top: 2px; }
-          .text-maroon { color: #8B0F14; }
-          .text-green { color: #1E8E3E; }
-          .text-red { color: #D92020; }
-
-          .two-col {
-            display: grid;
-            grid-template-columns: 1.35fr 1fr;
-            gap: 12px;
-            margin-bottom: 16px;
-            align-items: start;
-          }
-          .section-title {
-            font-size: 9pt;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-            color: #262626;
-            margin-bottom: 6px;
-          }
-          table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 8.5pt;
-          }
-          th {
-            background: #8B0F14;
-            color: #FFFFFF;
-            font-weight: 700;
-            text-align: left;
-            padding: 7px 8px;
-            border: 1px solid #8B0F14;
-            font-size: 8pt;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
-          }
-          th.center, td.center { text-align: center; }
-          th.right, td.right { text-align: right; }
-          td {
-            padding: 6px 8px;
-            border: 1px solid #E5E7EB;
-            vertical-align: middle;
-          }
-          tbody tr:nth-child(even) { background: #F9FAFB; }
-          .bold { font-weight: 700; }
-          .mono { font-family: Consolas, 'Courier New', monospace; }
-          .sub { font-size: 7.5pt; color: #7F8C8D; margin-top: 1px; }
-          .muted { color: #7F8C8D; }
-          .nowrap { white-space: nowrap; }
-
-          .badge {
-            display: inline-block;
-            padding: 2px 8px;
-            border-radius: 9999px;
-            font-size: 7.5pt;
-            font-weight: 700;
-          }
-          .badge-valid { background: #EAF6EE; color: #1E8E3E; border: 1px solid #1E8E3E; }
-          .badge-revoked { background: #FDECEC; color: #D92020; border: 1px solid #D92020; }
-
-          .footer {
-            margin-top: 18px;
-            padding-top: 8px;
-            border-top: 1px solid #E5E7EB;
-            display: flex;
-            justify-content: space-between;
-            font-size: 7.5pt;
-            color: #7F8C8D;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="kop">
-          <div class="kop-brand">
-            <div class="kop-logo">SV</div>
-            <div>
-              <div class="kop-title">SIVALDEN</div>
-              <div class="kop-sub">Sistem Validasi Dokumen Elektronik · Pemerintah Kota Denpasar</div>
-            </div>
-          </div>
-          <div class="kop-meta">
-            <div><strong>Unit:</strong> ${escapeHtml(bidang)}</div>
-            <div><strong>Dicetak:</strong> ${escapeHtml(printedAt)} WITA</div>
-          </div>
-        </div>
-
-        <div class="report-header">
-          <div>
-            <h1>Laporan Rekapitulasi & Log Aktivitas Dokumen</h1>
-            <p>Periode Data: <strong>${escapeHtml(periodLabel)}</strong></p>
-          </div>
-          <div style="font-size: 8.5pt; color: #8B0F14; font-weight: 700;">
-            Total ${exportLogsList.length} Log Aktivitas
-          </div>
-        </div>
-
-        <div class="stats-grid">
-          <div class="stat-box">
-            <div class="stat-label">Total Dokumen</div>
-            <div class="stat-val text-maroon">${exportRecap.total.toLocaleString('id-ID')}</div>
-            <div class="stat-desc">Secara Keseluruhan</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Dokumen Valid</div>
-            <div class="stat-val text-green">${exportRecap.valid.toLocaleString('id-ID')}</div>
-            <div class="stat-desc">${pct(exportRecap.valid, exportRecap.total)} dari total dokumen</div>
-          </div>
-          <div class="stat-box">
-            <div class="stat-label">Dokumen Dicabut</div>
-            <div class="stat-val text-red">${exportRecap.revoked.toLocaleString('id-ID')}</div>
-            <div class="stat-desc">${pct(exportRecap.revoked, exportRecap.total)} dari total dokumen</div>
-          </div>
-        </div>
-
-        <div class="two-col">
-          <div>
-            <div class="section-title">Verifikasi Terbanyak</div>
-            <table>
-              <thead>
-                <tr>
-                  <th class="center" style="width: 34px;">No</th>
-                  <th>Dokumen</th>
-                  <th class="right">Jumlah</th>
-                </tr>
-              </thead>
-              <tbody>${topValidatedRowsHtml}</tbody>
-            </table>
-          </div>
-
-          <div>
-            <div class="section-title">Rekap per Kategori</div>
-            <table>
-              <thead>
-                <tr>
-                  <th class="center" style="width: 34px;">No</th>
-                  <th>Kategori</th>
-                  <th class="right">Jumlah</th>
-                  <th class="right">Persentase</th>
-                </tr>
-              </thead>
-              <tbody>${catRowsHtml}</tbody>
-            </table>
-          </div>
-        </div>
-
-        <div>
-          <div class="section-title">Aktivitas Dokumen Terbaru</div>
-          <table>
-            <thead>
-              <tr>
-                <th class="center" style="width: 34px;">No</th>
-                <th>Dokumen & Kategori</th>
-                <th>Aktivitas</th>
-                <th>Pelaksana</th>
-                <th>Waktu</th>
-                <th class="center">Status</th>
-              </tr>
-            </thead>
-            <tbody>${logRowsHtml}</tbody>
-          </table>
-        </div>
-
-        <div class="footer">
-          <span>Dokumen ini dihasilkan secara otomatis oleh sistem SIVALDEN.</span>
-          <span>Dinas Komunikasi, Informatika dan Statistik Kota Denpasar</span>
-        </div>
-      </body>
-      </html>
-    `;
-
-    setShowExportModal(false);
-    setExportingFormat(null);
-
-    const iframe = document.createElement('iframe');
-    iframe.style.position = 'fixed';
-    iframe.style.right = '0';
-    iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
-    iframe.style.border = '0';
-    document.body.appendChild(iframe);
-
-    const doc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (doc) {
-      doc.open();
-      doc.write(printHtml);
-      doc.close();
+      setShowExportModal(false);
+      setToast({
+        id: Date.now(),
+        type: 'success',
+        message: `Rekapitulasi PDF (.pdf) periode ${periodLabel} berhasil diunduh.`,
+      });
+    } catch (error) {
+      setToast({
+        id: Date.now(),
+        type: 'error',
+        message: 'Gagal membuat file PDF (.pdf). Silakan coba lagi.',
+      });
+    } finally {
+      setExportingFormat(null);
     }
-
-    setToast({
-      id: Date.now(),
-      type: 'success',
-      message: `Dialog cetak PDF (${periodLabel}) siap. Pilih "Save as PDF" untuk menyimpan berkas.`,
-    });
-
-    window.setTimeout(() => {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-      window.setTimeout(() => {
-        if (document.body.contains(iframe)) {
-          document.body.removeChild(iframe);
-        }
-      }, 1500);
-    }, 250);
   };
 
   const statusItems = [
@@ -1510,7 +1884,7 @@ export default function DocumentRecapIndex({ recapData, logs = [] }) {
                   Dokumen PDF (.pdf)
                 </p>
                 <p className="mt-0.5 text-[11px] leading-4 text-[#525252]">
-                  Laporan resmi siap cetak ukuran A4 dengan kop instansi, kartu ringkasan, dan tabel terstruktur.
+                  Berkas laporan resmi ukuran A4 (.pdf) siap unduh dengan kop instansi, ringkasan statistik, dan tabel terstruktur.
                 </p>
               </div>
             </div>
@@ -1919,7 +2293,7 @@ export default function DocumentRecapIndex({ recapData, logs = [] }) {
         </div>
       </section>
 
-      {/* BARIS VISUALISASI 2: DISTRIBUSI DOKUMEN PER KATEGORI */}
+      {/* BARIS VISUALISASI 2: DISTRIBUSI DOKUMEN PER KATEGORI (MAKSIMAL 3x4 = 12 KARTU TERLIHAT, SISANYA SCROLL) */}
       <section
         className={`mt-4 rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:p-5 ${getSectionRevealClass('delay-[210ms]')}`}
       >
@@ -1934,43 +2308,67 @@ export default function DocumentRecapIndex({ recapData, logs = [] }) {
         />
 
         {d.cats.length > 0 ? (
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {d.cats.map(([label, value], idx) => {
-              const catBarWidth = (value / maxCat) * 100;
-              return (
-                <div
-                  key={`${label}-${idx}`}
-                  className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B0F14]/25 hover:shadow-xs"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-semibold text-[#262626]" title={label}>
-                      {label}
-                    </span>
-                    <span className="shrink-0 rounded-md bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#8B0F14] shadow-xs">
-                      <AnimatedNumber value={pctNum(value)} decimals={1} suffix="%" triggerKey={animCycle} duration={750 + idx * 60} />
-                    </span>
-                  </div>
+          <>
+            <div
+              className={`mt-4 grid max-h-[432px] grid-cols-1 gap-3 overflow-y-auto overscroll-contain pt-0.5 sm:grid-cols-2 lg:grid-cols-3 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#D1D5DB] hover:[&::-webkit-scrollbar-thumb]:bg-[#9CA3AF] [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-[#F3F4F6] ${
+                d.cats.length > 12 ? 'pr-1.5' : ''
+              }`}
+            >
+              {d.cats.map(([label, value], idx) => {
+                const catBarWidth = (value / maxCat) * 100;
+                const staggerIndex = Math.min(idx, 11);
 
-                  <div className="mt-2 flex items-baseline justify-between">
-                    <span className="font-montserrat text-base font-extrabold text-[#262626]">
-                      <AnimatedNumber value={value} triggerKey={animCycle} duration={700 + idx * 60} />
-                    </span>
-                    <span className="text-[10px] text-[#7F8C8D]">dokumen</span>
-                  </div>
+                return (
+                  <div
+                    key={`${label}-${idx}`}
+                    className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-3.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#8B0F14]/25 hover:shadow-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-semibold text-[#262626]" title={label}>
+                        {label}
+                      </span>
+                      <span className="shrink-0 rounded-md bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-[#8B0F14] shadow-xs">
+                        <AnimatedNumber
+                          value={pctNum(value)}
+                          decimals={1}
+                          suffix="%"
+                          triggerKey={animCycle}
+                          duration={750 + staggerIndex * 50}
+                        />
+                      </span>
+                    </div>
 
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E5E7EB]">
-                    <div
-                      className="h-full rounded-full bg-[#8B0F14] transition-[width] duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
-                      style={{
-                        width: isChartReady ? `${catBarWidth}%` : '0%',
-                        transitionDelay: `${idx * 65}ms`,
-                      }}
-                    />
+                    <div className="mt-2 flex items-baseline justify-between">
+                      <span className="font-montserrat text-base font-extrabold text-[#262626]">
+                        <AnimatedNumber
+                          value={value}
+                          triggerKey={animCycle}
+                          duration={700 + staggerIndex * 50}
+                        />
+                      </span>
+                      <span className="text-[10px] text-[#7F8C8D]">dokumen</span>
+                    </div>
+
+                    <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E5E7EB]">
+                      <div
+                        className="h-full rounded-full bg-[#8B0F14] transition-[width] duration-[700ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                        style={{
+                          width: isChartReady ? `${catBarWidth}%` : '0%',
+                          transitionDelay: `${staggerIndex * 55}ms`,
+                        }}
+                      />
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+
+            {d.cats.length > 12 && (
+              <p className="mt-2.5 text-right text-[10px] text-[#7F8C8D]">
+                Scroll ke bawah untuk melihat seluruh {d.cats.length} kategori dokumen.
+              </p>
+            )}
+          </>
         ) : (
           <div className="py-10 text-center text-xs text-[#7F8C8D]">
             Belum ada data dokumen per kategori pada periode ini.
@@ -2114,56 +2512,59 @@ export default function DocumentRecapIndex({ recapData, logs = [] }) {
           </p>
 
           {totalPages > 1 && (
-            <div className="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end">
+            <nav aria-label="Navigasi halaman aktivitas" className="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end">
               <button
                 type="button"
                 onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
                 disabled={currentPage === 1}
-                className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition duration-150 hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#262626] transition duration-150 hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:text-[#9CA3AF] disabled:opacity-60 disabled:hover:bg-white"
               >
-                Sebelumnya
+                <span aria-hidden="true">‹</span>
+                <span>Sebelumnya</span>
               </button>
 
               <span className="px-1 text-xs font-medium text-[#7F8C8D] sm:hidden">
                 Halaman {currentPage} / {totalPages}
               </span>
 
-              {Array.from({ length: totalPages }, (_, index) => index + 1).map((page) => (
-                <button
-                  key={page}
-                  type="button"
-                  onClick={() => setCurrentPage(page)}
-                  className={`hidden h-8 min-w-[32px] rounded-lg text-xs font-semibold transition duration-150 sm:inline-flex sm:items-center sm:justify-center ${
-                    currentPage === page
-                      ? 'bg-[#8B0F14] text-white shadow-sm'
-                      : 'border border-[#E5E7EB] bg-white text-[#262626] hover:bg-[#F5F5F5]'
-                  }`}
-                >
-                  {page}
-                </button>
-              ))}
+              {paginationItems.map((item, idx) =>
+                item === '...' ? (
+                  <span
+                    key={`ellipsis-${idx}`}
+                    className="hidden h-8 min-w-[32px] select-none items-center justify-center rounded-lg px-1.5 text-xs font-medium text-[#7F8C8D] sm:inline-flex"
+                  >
+                    ...
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setCurrentPage(item)}
+                    aria-current={currentPage === item ? 'page' : undefined}
+                    className={`hidden h-8 min-w-[32px] rounded-lg px-2 text-xs font-semibold transition duration-150 sm:inline-flex sm:items-center sm:justify-center ${
+                      currentPage === item
+                        ? 'bg-[#8B0F14] text-white shadow-xs'
+                        : 'border border-[#E5E7EB] bg-white text-[#262626] hover:border-[#8B0F14]/40 hover:bg-[#FCEBEC]/40 hover:text-[#8B0F14]'
+                    }`}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
 
               <button
                 type="button"
                 onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
                 disabled={currentPage === totalPages}
-                className="inline-flex items-center rounded-lg border border-[#E5E7EB] bg-white px-3 py-1.5 text-xs font-medium text-[#262626] transition duration-150 hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5E7EB] bg-white px-3 text-xs font-medium text-[#262626] transition duration-150 hover:bg-[#F5F5F5] active:scale-95 disabled:cursor-not-allowed disabled:text-[#9CA3AF] disabled:opacity-60 disabled:hover:bg-white"
               >
-                Selanjutnya
+                <span>Selanjutnya</span>
+                <span aria-hidden="true">›</span>
               </button>
-            </div>
+            </nav>
           )}
         </div>
       </section>
-
-      {/* Info / Disclaimer */}
-      <div className={`mt-5 flex items-start gap-2 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3 text-[10px] leading-5 text-[#7F8C8D] ${getSectionRevealClass('delay-[300ms]')}`}>
-        <Icon name="alert" size={15} className="mt-0.5 shrink-0 text-[#8B0F14]" />
-        <p>
-          Data rekapitulasi dan riwayat aktivitas di atas dihitung secara langsung berdasarkan
-          dokumen dan log aktivitas yang tercatat pada unit {bidang}.
-        </p>
-      </div>
     </AdminLayout>
   );
 }

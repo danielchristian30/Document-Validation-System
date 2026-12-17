@@ -108,8 +108,8 @@ public function authenticate(): void
     if ($user && $user->role === 'superadmin' && ! $user->isAuthorizedSuperadmin()) {
         AuditLogger::log(
             logName: 'security',
-            description: "Percobaan login ditolak. Akun Superadmin '{$user->name}' tidak terdaftar dalam whitelist.",
-            event: 'access_denied',
+            description: "Percobaan login ditolak. Akun Superadmin {$user->name} tidak terdaftar dalam whitelist.",
+            event: 'login_failed',
             customProperties: [
                 'user_id' => $user->id,
                 'username' => $user->username,
