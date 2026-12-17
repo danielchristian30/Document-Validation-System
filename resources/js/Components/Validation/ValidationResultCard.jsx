@@ -179,8 +179,8 @@ export default function ValidationResultCard({ result, onReset }) {
                                 <p className="text-xs font-bold text-[#92400E]">Keterangan Pencabutan Tanda Tangan</p>
                                 <p className="mt-1 text-xs text-[#78350F]">
                                     Dicabut pada <strong>{doc.revoked_at || '-'}</strong>
-                                    {doc.revoked_by ? ` oleh ${doc.revoked_by}` : ''}
-                                    {doc.revoked_reason ? ` dengan alasan ${doc.revoked_reason}` : ''}
+                                    {doc.bidang ? ` oleh Bidang ${doc.bidang}` : ''}
+                                    {doc.revoked_reason ? ` dengan alasan ${doc.revoked_reason}.` : ''}
                                 </p>
                             </div>
                         )}

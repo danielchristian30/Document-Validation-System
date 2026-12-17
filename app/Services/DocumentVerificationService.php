@@ -40,7 +40,7 @@ class DocumentVerificationService
         if (!in_array($ext, self::SUPPORTED_EXTENSIONS, true) || !is_file($absolutePath) || !is_readable($absolutePath)) {
             return [
                 'status'              => 'unregistered',
-                'title'               => 'Dokumen Tidak Terdaftar / Tidak Valid',
+                'title'               => 'Dokumen Tidak Terdaftar',
                 'summary'             => 'Berkas tidak dapat diakses atau format dokumen tidak didukung oleh sistem verifikasi SIVALDEN.',
                 'cryptographic_valid' => false,
                 'content_intact'      => false,
@@ -113,7 +113,7 @@ class DocumentVerificationService
 
                 return [
                     'status'              => 'unregistered',
-                    'title'               => 'Dokumen Tidak Terdaftar / Tidak Valid',
+                    'title'               => 'Dokumen Tidak Terdaftar',
                     'summary'             => $reason,
                     'cryptographic_valid' => false,
                     'content_intact'      => false,
@@ -154,7 +154,7 @@ class DocumentVerificationService
                 return [
                     'status'              => 'revoked',
                     'title'               => 'Tanda Tangan Dokumen Telah Dicabut',
-                    'summary'             => "Dokumen {$document->document_number} terdaftar di SIVALDEN, namun validitas tanda tangannya telah dicabut pada {$revokedAtText}.{$reasonText}",
+                    'summary'             => "Dokumen {$document->document_number} terdaftar di SIVALDEN, namun validitas tanda tangannya telah dicabut pada {$revokedAtText}.",
                     'cryptographic_valid' => false,
                     'content_intact'      => false,
                     'document_id'         => $document->id,
@@ -177,7 +177,35 @@ class DocumentVerificationService
                 $contentIntact = $this->isDocxContentSemanticallyIntact($document, $extracted['units']);
             }
 
-            // 6. Status Dimodifikasi / Integritas Gagal
+            // 6. Status Valid & Utuh
+            if ($dbSignatureValid && $contentIntact) {
+                return [
+                    'status'              => 'valid',
+                    'title'               => 'Dokumen Asli & Terverifikasi Sah',
+                    'summary'             => 'Tanda tangan digital Ed25519 terverifikasi sah dan seluruh isi dokumen terbukti utuh tanpa perubahan sejak ditandatangani.',
+                    'cryptographic_valid' => true,
+                    'content_intact'      => true,
+                    'document_id'         => $document->id,
+                    'document'            => $docPayload,
+                    'comparison'          => null,
+                ];
+            }
+
+            // 7. Isi berkas utuh, tetapi tanda tangan Ed25519 di database gagal diverifikasi
+            if ($contentIntact && !$dbSignatureValid) {
+                return [
+                    'status'              => 'modified',
+                    'title'               => 'Tanda Tangan Digital Tidak Valid',
+                    'summary'             => 'Isi berkas cocok dengan hash SHA-256 yang tercatat, namun verifikasi tanda tangan kriptografi Ed25519 gagal (periksa konsistensi kunci penandatanganan server).',
+                    'cryptographic_valid' => false,
+                    'content_intact'      => true,
+                    'document_id'         => $document->id,
+                    'document'            => $docPayload,
+                    'comparison'          => null,
+                ];
+            }
+
+            // 8. Status Dimodifikasi / Integritas Konten Gagal
             $comparison = $this->buildComparisonReport($document, $extracted['units'] ?? [], $extractionError, $extensionMatches, $absolutePath);
 
             return [
