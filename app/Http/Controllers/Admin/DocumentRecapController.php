@@ -51,8 +51,6 @@ class DocumentRecapController extends Controller
             $baseQuery->where('documents.created_at', '>=', $startDate);
         }
 
-        $total = (clone $baseQuery)->count();
-
         $revoked = (clone $baseQuery)
             ->where(function (Builder $q) {
                 $q->whereNotNull('documents.revoked_at')
@@ -65,10 +63,13 @@ class DocumentRecapController extends Controller
             ->where('documents.status', 'signed')
             ->count();
 
+        $total = $valid + $revoked;
+
         $cats = Category::query()
             ->where('categories.bidang', $bidang)
             ->leftJoin('documents', function ($join) use ($startDate) {
-                $join->on('categories.id', '=', 'documents.category_id');
+                $join->on('categories.id', '=', 'documents.category_id')
+                     ->whereIn('documents.status', ['signed', 'revoked']);
                 if ($startDate) {
                     $join->where('documents.created_at', '>=', $startDate);
                 }
@@ -132,7 +133,12 @@ class DocumentRecapController extends Controller
             ->get()
             ->map(function ($log) {
                 $doc = $log->subject;
-                $isRevoked = $doc?->revoked_at !== null || $doc?->status === 'revoked';
+                $statusLabel = match (true) {
+                    $doc?->revoked_at !== null || $doc?->status === 'revoked' => 'Dicabut',
+                    $doc?->status === 'failed'                                => 'Gagal',
+                    in_array($doc?->status, ['pending', 'processing'], true)  => 'Proses',
+                    default                                                   => 'Valid',
+                };
 
                 return [
                     'id'         => $log->id,
@@ -142,7 +148,7 @@ class DocumentRecapController extends Controller
                     'action'     => $log->description ?: 'Aktivitas dokumen',
                     'date'       => $log->created_at?->locale('id')->translatedFormat('d M Y, H.i') ?? '-',
                     'created_at' => $log->created_at?->toIso8601String(),
-                    'status'     => $isRevoked ? 'Dicabut' : 'Valid',
+                    'status'     => $statusLabel,
                 ];
             })
             ->values()
