@@ -291,26 +291,27 @@ export default function ValidationIndex({ auth }) {
             <div className="min-h-screen overflow-x-clip bg-[#F5F5F5] font-dmsans text-[#262626] selection:bg-[#8B0F14] selection:text-white">
                 <Navbar auth={auth} />
 
-                <ToastAlert toast={toast} onClose={() => setToast(null)} />
-
                 <main
                     className={`mx-auto px-6 py-12 transition-[max-width] duration-[420ms] ${EASE_OUT_CLASS} motion-reduce:transition-none lg:px-8 ${
                         hasComparison ? 'max-w-[1600px]' : 'max-w-5xl'
                     }`}
                 >
                     <div className="mb-8">
-                        <h1
-                            style={{ transitionDelay: isEntered ? '0ms' : '0ms' }}
-                            className={`mt-3 font-montserrat text-3xl font-extrabold text-[#262626] sm:text-4xl ${headerItemClass}`}
-                        >
-                            Validasi Dokumen Digital
-                        </h1>
-                        <p
-                            style={{ transitionDelay: isEntered ? '90ms' : '0ms' }}
-                            className={`mt-2 text-base text-[#7F8C8D] ${headerItemClass}`}
-                        >
-                            Unggah berkas PDF, Word (DOCX), Excel (XLSX), atau CSV resmi Pemerintah Kota Denpasar untuk memverifikasi keaslian Tanda Tangan Elektronik (TTE) dan keutuhan isi dokumen.
-                        </p>
+                        <div className="min-w-0">
+                            <h1
+                                style={{ transitionDelay: isEntered ? '0ms' : '0ms' }}
+                                className={`mt-3 font-montserrat text-3xl font-extrabold text-[#262626] sm:text-4xl ${headerItemClass}`}
+                            >
+                                Validasi Dokumen Digital
+                            </h1>
+                            <p
+                                style={{ transitionDelay: isEntered ? '90ms' : '0ms' }}
+                                className={`mt-2 text-base text-[#7F8C8D] ${headerItemClass}`}
+                            >
+                                Unggah berkas PDF, Word (DOCX), Excel (XLSX), atau CSV resmi Pemerintah Kota Denpasar untuk memverifikasi keaslian Tanda Tangan Elektronik (TTE) dan keutuhan isi dokumen.
+                            </p>
+                        </div>
+                        <ToastAlert toast={toast} onClose={() => setToast(null)} />
                     </div>
 
                     <div className="space-y-6">
