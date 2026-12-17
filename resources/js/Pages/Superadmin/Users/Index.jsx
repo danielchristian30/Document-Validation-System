@@ -857,8 +857,7 @@ export default function UsersIndex({
                                         <dl className="grid grid-cols-2 gap-3 rounded-lg bg-[#F9FAFB] p-3 text-xs">
                                             <div className="min-w-0">
                                                 <dt className="text-[10px] text-[#7F8C8D]">Status</dt>
-                                                <dd className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${u.is_active ? 'bg-[#E6F4EA] text-[#1E8E3E]' : 'bg-[#FCEBEC] text-[#D92020]'}`}>
-                                                    <span className={`h-1.5 w-1.5 rounded-full ${u.is_active ? 'bg-[#1E8E3E]' : 'bg-[#D92020]'}`} />
+                                                <dd className={`mt-1 inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${u.is_active ? 'bg-[#E6F4EA] text-[#1E8E3E]' : 'bg-[#FCEBEC] text-[#D92020]'}`}>
                                                     {u.is_active ? 'Aktif' : 'Nonaktif'}
                                                 </dd>
                                             </div>
@@ -936,8 +935,7 @@ export default function UsersIndex({
                                                             {u.created_at ? new Date(u.created_at).toLocaleString('id-ID') : '-'}
                                                         </td>
                                                         <td className="px-6 py-4">
-                                                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F4EA] px-2.5 py-1 text-[10px] font-semibold text-[#1E8E3E]">
-                                                                <span className="h-1.5 w-1.5 rounded-full bg-[#1E8E3E]" />
+                                                            <span className="inline-flex items-center rounded-full bg-[#E6F4EA] px-2.5 py-1 text-[10px] font-semibold text-[#1E8E3E]">
                                                                 Aktif
                                                             </span>
                                                         </td>
@@ -945,8 +943,7 @@ export default function UsersIndex({
                                                 ) : (
                                                     <>
                                                         <td className="px-6 py-4">
-                                                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FCEBEC] px-2.5 py-1 text-[10px] font-semibold text-[#D92020]">
-                                                                <span className="h-1.5 w-1.5 rounded-full bg-[#D92020]" />
+                                                            <span className="inline-flex items-center rounded-full bg-[#FCEBEC] px-2.5 py-1 text-[10px] font-semibold text-[#D92020]">
                                                                 Nonaktif
                                                             </span>
                                                         </td>

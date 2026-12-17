@@ -40,7 +40,7 @@ class DocumentVerificationService
         if (!in_array($ext, self::SUPPORTED_EXTENSIONS, true) || !is_file($absolutePath) || !is_readable($absolutePath)) {
             return [
                 'status'              => 'unregistered',
-                'title'               => 'Dokumen Tidak Terdaftar / Tidak Valid',
+                'title'               => 'Dokumen Tidak Terdaftar',
                 'summary'             => 'Berkas tidak dapat diakses atau format dokumen tidak didukung oleh sistem verifikasi SIVALDEN.',
                 'cryptographic_valid' => false,
                 'content_intact'      => false,
@@ -113,7 +113,7 @@ class DocumentVerificationService
 
                 return [
                     'status'              => 'unregistered',
-                    'title'               => 'Dokumen Tidak Terdaftar / Tidak Valid',
+                    'title'               => 'Dokumen Tidak Terdaftar',
                     'summary'             => $reason,
                     'cryptographic_valid' => false,
                     'content_intact'      => false,
@@ -182,7 +182,7 @@ class DocumentVerificationService
 
             return [
                 'status'              => 'modified',
-                'title'               => 'Dokumen Telah Dimodifikasi (Tidak Valid)',
+                'title'               => 'Dokumen Telah Dimodifikasi',
                 'summary'             => 'Identitas nomor dokumen ditemukan, namun sidik jari konten SHA-256 tidak cocok dengan versi asli yang ditandatangani.',
                 'cryptographic_valid' => false,
                 'content_intact'      => false,

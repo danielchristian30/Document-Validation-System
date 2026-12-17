@@ -26,25 +26,25 @@ export default function Navbar({ auth }) {
                     {/* Menu Navigasi Utama */}
                     <div className="hidden items-center gap-8 md:flex">
                         <a 
-                            href="/validasi" 
+                            href="/" 
                             className="text-sm font-semibold text-[#262626] transition hover:text-[#8B0F14]"
                         >
                             Beranda
                         </a>
                         <a 
-                            href="/" 
+                            href="/#cara-kerja" 
                             className="text-sm font-semibold text-[#7F8C8D] transition hover:text-[#8B0F14]"
                         >
                             Cara Kerja
                         </a>
                         <a 
-                            href="/" 
+                            href="/#faq-bantuan" 
                             className="text-sm font-semibold text-[#7F8C8D] transition hover:text-[#8B0F14]"
                         >
                             Layanan Bantuan & FAQ
                         </a>
                         <a 
-                            href="/" 
+                            href="/#kontak" 
                             className="text-sm font-semibold text-[#7F8C8D] transition hover:text-[#8B0F14]"
                         >
                             Kontak Resmi
