@@ -1735,22 +1735,6 @@ export default function SystemLogsIndex({
                         <tbody>${detailRowsHtml}</tbody>
                     </table>
                 </div>
-
-                <!-- FOOTER -->
-                <div class="pdf-footer pdf-no-break">
-                    <table class="pdf-layout">
-                        <colgroup>
-                            <col style="width: 55%;" />
-                            <col style="width: 45%;" />
-                        </colgroup>
-                        <tbody>
-                            <tr>
-                                <td>Dokumen audit log ini dihasilkan secara otomatis oleh sistem SIVALDEN.</td>
-                                <td style="text-align: right;">Dinas Komunikasi, Informatika dan Statistik Kota Denpasar</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
             </div>
         `;
 
@@ -2190,7 +2174,7 @@ export default function SystemLogsIndex({
                                                                 onClick={() => setSelectedLog(log)}
                                                                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-3 py-1.5 text-[10px] font-semibold text-[#525252] transition hover:border-[#8B0F14]/30 hover:bg-[#FCEBEC] hover:text-[#8B0F14] active:scale-95"
                                                             >
-                                                                <DetailIcon />
+                                                               
                                                                 Lihat detail
                                                             </button>
                                                         </td>

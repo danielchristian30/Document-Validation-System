@@ -34,13 +34,13 @@ export default function ForgotPassword() {
 
                     {/* DAFTAR DATA YANG PERLU DISIAPKAN */}
                     <div className="mt-3.5 border-t border-[#8B0F14]/15 pt-3">
-                        <p className="font-montserrat text-[11px] font-bold text-[#262626]">
+                        <p className="font-montserrat text-[11px]   font-bold text-[#262626]">
                             Sertakan data berikut saat menghubungi Admin:
                         </p>
                         <ul className="mt-1.5 space-y-1.5 text-xs text-[#525252]">
                             <li className="flex items-center gap-2">
                                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#8B0F14]" />
-                                <span>Nama Lengkap &amp; NIP</span>
+                                <span>Nama Lengkap</span>
                             </li>
                             <li className="flex items-center gap-2">
                                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#8B0F14]" />

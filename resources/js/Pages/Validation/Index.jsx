@@ -1,6 +1,6 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import axios from 'axios';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Navbar from '@/Components/Navbar';
 import Footer from '@/Components/Footer';
 import FileDropzone from '@/Components/Validation/FileDropzone';
@@ -9,18 +9,48 @@ import CancelModal from '@/Components/Validation/CancelModal';
 import ToastAlert from '@/Components/Validation/ToastAlert';
 
 export default function ValidationIndex({ auth }) {
+    const { props } = usePage();
     const [status, setStatus] = useState('idle'); // 'idle' | 'scanning' | 'done'
     const [selectedFile, setSelectedFile] = useState(null);
     const [validationResult, setValidationResult] = useState(null);
     const [showCancelModal, setShowCancelModal] = useState(false);
-    const [toast, setToast] = useState({ show: false, type: 'success', message: '' });
+    const [toast, setToast] = useState(null);
 
     const abortControllerRef = useRef(null);
+
+    useEffect(() => {
+        if (props.flash?.error) {
+            setToast({
+                id: Date.now(),
+                type: 'error',
+                message: props.flash.error,
+            });
+        } else if (props.flash?.success) {
+            setToast({
+                id: Date.now(),
+                type: 'success',
+                message: props.flash.success,
+            });
+        }
+    }, [props.flash?.error, props.flash?.success]);
+
+    const handleValidationError = (errorMessage) => {
+        setToast({
+            id: Date.now(),
+            type: 'error',
+            message: errorMessage,
+        });
+    };
 
     const handleFileSelect = async (file) => {
         setSelectedFile(file);
         setValidationResult(null);
         setStatus('scanning');
+        setToast({
+            id: Date.now(),
+            type: 'loading',
+            message: `Memindai dan memverifikasi keaslian berkas ${file.name}...`,
+        });
 
         if (abortControllerRef.current) {
             abortControllerRef.current.abort();
@@ -45,8 +75,8 @@ export default function ValidationIndex({ auth }) {
             setStatus('done');
 
             setToast({
-                show: true,
-                type: result?.status === 'valid' ? 'success' : 'danger',
+                id: Date.now(),
+                type: result?.status === 'valid' ? 'success' : 'error',
                 message:
                     result?.status === 'valid'
                         ? 'Dokumen berhasil divalidasi dan terverifikasi asli.'
@@ -72,18 +102,18 @@ export default function ValidationIndex({ auth }) {
                 statusCode === 419
                     ? 'Token keamanan sesi kedaluwarsa (HTTP 419). Muat ulang halaman lalu coba kembali.'
                     : statusCode === 429
-                    ? 'Terlalu banyak permintaan verifikasi (HTTP 429). Tunggu 1 menit lalu coba kembali.'
-                    : validationError ||
-                      serverMessage ||
-                      (statusCode
-                          ? `Permintaan verifikasi ditolak server (HTTP ${statusCode}).`
-                          : `Gagal mengirim berkas: ${error?.message || 'Kesalahan tidak diketahui'}`);
+                      ? 'Terlalu banyak permintaan verifikasi (HTTP 429). Tunggu 1 menit lalu coba kembali.'
+                      : validationError ||
+                        serverMessage ||
+                        (statusCode
+                            ? `Permintaan verifikasi ditolak server (HTTP ${statusCode}).`
+                            : `Gagal mengirim berkas: ${error?.message || 'Kesalahan tidak diketahui'}`);
 
             setStatus('idle');
             setSelectedFile(null);
             setToast({
-                show: true,
-                type: 'danger',
+                id: Date.now(),
+                type: 'error',
                 message: errorMsg,
             });
         }
@@ -97,17 +127,20 @@ export default function ValidationIndex({ auth }) {
         setSelectedFile(null);
         setValidationResult(null);
         setStatus('idle');
+        setToast((prev) => (prev?.type === 'loading' ? null : prev));
     };
 
     const handleConfirmCancel = () => {
         setShowCancelModal(false);
         handleReset();
         setToast({
-            show: true,
-            type: 'danger',
+            id: Date.now(),
+            type: 'error',
             message: 'Proses validasi dokumen telah dibatalkan.',
         });
     };
+
+    const hasComparison = status === 'done' && Boolean(validationResult?.comparison);
 
     return (
         <>
@@ -116,15 +149,13 @@ export default function ValidationIndex({ auth }) {
             <div className="min-h-screen bg-[#F5F5F5] font-dmsans text-[#262626] selection:bg-[#8B0F14] selection:text-white">
                 <Navbar auth={auth} />
 
-                {toast.show && (
-                    <ToastAlert
-                        type={toast.type}
-                        message={toast.message}
-                        onClose={() => setToast({ ...toast, show: false })}
-                    />
-                )}
+                <ToastAlert toast={toast} onClose={() => setToast(null)} />
 
-                <main className="mx-auto max-w-5xl px-6 py-12 lg:px-8">
+                <main
+                    className={`mx-auto px-6 py-12 transition-[max-width] duration-200 lg:px-8 ${
+                        hasComparison ? 'max-w-[1600px]' : 'max-w-5xl'
+                    }`}
+                >
                     <div className="mb-8">
                         <h1 className="mt-3 font-montserrat text-3xl font-extrabold text-[#262626] sm:text-4xl">
                             Validasi Dokumen Digital
@@ -140,6 +171,7 @@ export default function ValidationIndex({ auth }) {
                                 selectedFile={selectedFile}
                                 status={status}
                                 onFileSelect={handleFileSelect}
+                                onError={handleValidationError}
                                 onCancel={() => setShowCancelModal(true)}
                             />
                         ) : (
