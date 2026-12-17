@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect } from 'react';
 
 function LoadingSpinner({ className = 'h-4 w-4 text-[#8B0F14]' }) {
     return (
@@ -11,14 +10,8 @@ function LoadingSpinner({ className = 'h-4 w-4 text-[#8B0F14]' }) {
 }
 
 export default function ToastAlert({ toast, type = 'success', message = '', onClose }) {
-    const [mounted, setMounted] = useState(false);
-
     const activeToast = toast ?? (message ? { id: 'default', type, message } : null);
     const normalizedType = activeToast?.type === 'danger' ? 'error' : activeToast?.type;
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
 
     useEffect(() => {
         if (!activeToast || normalizedType === 'loading') return undefined;
@@ -28,9 +21,9 @@ export default function ToastAlert({ toast, type = 'success', message = '', onCl
         return () => window.clearTimeout(timer);
     }, [activeToast, normalizedType, onClose]);
 
-    if (!mounted || !activeToast || typeof document === 'undefined') return null;
+    if (!activeToast) return null;
 
-    return createPortal(
+    return (
         <>
             <style>{`
                 @keyframes sivalden-toast-progress {
@@ -47,7 +40,7 @@ export default function ToastAlert({ toast, type = 'success', message = '', onCl
                 key={activeToast.id}
                 role={normalizedType === 'error' ? 'alert' : 'status'}
                 aria-live={normalizedType === 'error' ? 'assertive' : 'polite'}
-                className={`fixed left-1/2 top-4 z-[10000] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 overflow-hidden rounded-lg border border-[#E5E7EB] border-l-4 bg-white shadow-md ${
+                className={`relative z-[100] mt-5 w-full max-w-full overflow-hidden rounded-lg border border-[#E5E7EB] border-l-4 bg-white shadow-md md:fixed md:right-8 md:top-[148px] md:mt-0 md:w-[360px] md:max-w-[calc(100vw-4rem)] ${
                     normalizedType === 'error'
                         ? 'border-l-[#D92020]'
                         : normalizedType === 'loading'
@@ -123,7 +116,6 @@ export default function ToastAlert({ toast, type = 'success', message = '', onCl
                     )}
                 </div>
             </div>
-        </>,
-        document.body
+        </>
     );
 }
