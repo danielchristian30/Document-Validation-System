@@ -8,6 +8,49 @@ import ValidationResultCard from '@/Components/Validation/ValidationResultCard';
 import CancelModal from '@/Components/Validation/CancelModal';
 import ToastAlert from '@/Components/Validation/ToastAlert';
 
+const EASE_OUT_CLASS = 'ease-[cubic-bezier(0.22,1,0.36,1)]';
+
+function useInViewOnce(options = {}) {
+    const { threshold = 0.08, rootMargin = '0px 0px -24px 0px' } = options;
+    const ref = useRef(null);
+    const [isInView, setIsInView] = useState(false);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+
+        const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (prefersReducedMotion || typeof window.IntersectionObserver === 'undefined') {
+            setIsInView(true);
+            return undefined;
+        }
+
+        const element = ref.current;
+        if (!element) return undefined;
+
+        const rect = element.getBoundingClientRect();
+        if (rect.top < window.innerHeight * 0.98) {
+            setIsInView(true);
+            return undefined;
+        }
+
+        const observer = new window.IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setIsInView(true);
+                    observer.unobserve(entry.target);
+                }
+            },
+            { threshold, rootMargin }
+        );
+
+        observer.observe(element);
+
+        return () => observer.disconnect();
+    }, [threshold, rootMargin]);
+
+    return [ref, isInView];
+}
+
 export default function ValidationIndex({ auth }) {
     const { props } = usePage();
     const [status, setStatus] = useState('idle'); // 'idle' | 'scanning' | 'done'
@@ -16,7 +59,34 @@ export default function ValidationIndex({ auth }) {
     const [showCancelModal, setShowCancelModal] = useState(false);
     const [toast, setToast] = useState(null);
 
+    const [isEntered, setIsEntered] = useState(false);
+    const [viewTransition, setViewTransition] = useState('initial'); // 'initial' | 'to-result' | 'to-dropzone'
+    const [footerRef, footerInView] = useInViewOnce({ threshold: 0.02, rootMargin: '0px 0px -16px 0px' });
+
     const abortControllerRef = useRef(null);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return undefined;
+
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            setIsEntered(true);
+            return undefined;
+        }
+
+        let frameId1 = 0;
+        let frameId2 = 0;
+
+        frameId1 = window.requestAnimationFrame(() => {
+            frameId2 = window.requestAnimationFrame(() => {
+                setIsEntered(true);
+            });
+        });
+
+        return () => {
+            window.cancelAnimationFrame(frameId1);
+            window.cancelAnimationFrame(frameId2);
+        };
+    }, []);
 
     useEffect(() => {
         if (props.flash?.error) {
@@ -72,6 +142,7 @@ export default function ValidationIndex({ auth }) {
 
             const result = response.data?.result;
             setValidationResult(result);
+            setViewTransition('to-result');
             setStatus('done');
 
             setToast({
@@ -124,6 +195,9 @@ export default function ValidationIndex({ auth }) {
             abortControllerRef.current.abort();
             abortControllerRef.current = null;
         }
+        if (status === 'done') {
+            setViewTransition('to-dropzone');
+        }
         setSelectedFile(null);
         setValidationResult(null);
         setStatus('idle');
@@ -141,49 +215,135 @@ export default function ValidationIndex({ auth }) {
     };
 
     const hasComparison = status === 'done' && Boolean(validationResult?.comparison);
+    const isResultView = status === 'done';
+
+    const headerItemClass = `transform-gpu transition-[opacity,transform] duration-[580ms] ${EASE_OUT_CLASS} motion-reduce:transition-none motion-reduce:transform-none ${
+        isEntered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+    }`;
+
+    const contentAnimationClass =
+        viewTransition === 'to-result'
+            ? 'sivalden-val-enter'
+            : viewTransition === 'to-dropzone'
+              ? 'sivalden-val-reset'
+              : isEntered
+                ? 'sivalden-val-mount'
+                : 'opacity-0 motion-reduce:opacity-100';
 
     return (
         <>
             <Head title="Validasi Dokumen" />
 
-            <div className="min-h-screen bg-[#F5F5F5] font-dmsans text-[#262626] selection:bg-[#8B0F14] selection:text-white">
+            <style>{`
+                @media (prefers-reduced-motion: no-preference) {
+                    html {
+                        scroll-behavior: smooth;
+                    }
+                }
+                @keyframes sivalden-val-mount {
+                    from {
+                        opacity: 0;
+                        transform: translate3d(0, 16px, 0);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translate3d(0, 0, 0);
+                    }
+                }
+                @keyframes sivalden-val-enter {
+                    from {
+                        opacity: 0;
+                        transform: translate3d(0, 14px, 0) scale(0.988);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translate3d(0, 0, 0) scale(1);
+                    }
+                }
+                @keyframes sivalden-val-reset {
+                    from {
+                        opacity: 0;
+                        transform: translate3d(0, 10px, 0) scale(0.992);
+                    }
+                    to {
+                        opacity: 1;
+                        transform: translate3d(0, 0, 0) scale(1);
+                    }
+                }
+                .sivalden-val-mount {
+                    animation: sivalden-val-mount 560ms cubic-bezier(0.22, 1, 0.36, 1) 160ms backwards;
+                }
+                .sivalden-val-enter {
+                    animation: sivalden-val-enter 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+                }
+                .sivalden-val-reset {
+                    animation: sivalden-val-reset 400ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+                }
+                @media (prefers-reduced-motion: reduce) {
+                    .sivalden-val-mount,
+                    .sivalden-val-enter,
+                    .sivalden-val-reset {
+                        animation: none !important;
+                    }
+                }
+            `}</style>
+
+            <div className="min-h-screen overflow-x-clip bg-[#F5F5F5] font-dmsans text-[#262626] selection:bg-[#8B0F14] selection:text-white">
                 <Navbar auth={auth} />
 
                 <ToastAlert toast={toast} onClose={() => setToast(null)} />
 
                 <main
-                    className={`mx-auto px-6 py-12 transition-[max-width] duration-200 lg:px-8 ${
+                    className={`mx-auto px-6 py-12 transition-[max-width] duration-[420ms] ${EASE_OUT_CLASS} motion-reduce:transition-none lg:px-8 ${
                         hasComparison ? 'max-w-[1600px]' : 'max-w-5xl'
                     }`}
                 >
                     <div className="mb-8">
-                        <h1 className="mt-3 font-montserrat text-3xl font-extrabold text-[#262626] sm:text-4xl">
+                        <h1
+                            style={{ transitionDelay: isEntered ? '0ms' : '0ms' }}
+                            className={`mt-3 font-montserrat text-3xl font-extrabold text-[#262626] sm:text-4xl ${headerItemClass}`}
+                        >
                             Validasi Dokumen Digital
                         </h1>
-                        <p className="mt-2 text-base text-[#7F8C8D]">
+                        <p
+                            style={{ transitionDelay: isEntered ? '90ms' : '0ms' }}
+                            className={`mt-2 text-base text-[#7F8C8D] ${headerItemClass}`}
+                        >
                             Unggah berkas PDF, Word (DOCX), Excel (XLSX), atau CSV resmi Pemerintah Kota Denpasar untuk memverifikasi keaslian Tanda Tangan Elektronik (TTE) dan keutuhan isi dokumen.
                         </p>
                     </div>
 
                     <div className="space-y-6">
-                        {status === 'idle' || status === 'scanning' ? (
-                            <FileDropzone
-                                selectedFile={selectedFile}
-                                status={status}
-                                onFileSelect={handleFileSelect}
-                                onError={handleValidationError}
-                                onCancel={() => setShowCancelModal(true)}
-                            />
-                        ) : (
-                            <ValidationResultCard
-                                result={validationResult}
-                                onReset={handleReset}
-                            />
-                        )}
+                        <div
+                            key={isResultView ? 'result-panel' : 'dropzone-panel'}
+                            className={contentAnimationClass}
+                        >
+                            {!isResultView ? (
+                                <FileDropzone
+                                    selectedFile={selectedFile}
+                                    status={status}
+                                    onFileSelect={handleFileSelect}
+                                    onError={handleValidationError}
+                                    onCancel={() => setShowCancelModal(true)}
+                                />
+                            ) : (
+                                <ValidationResultCard
+                                    result={validationResult}
+                                    onReset={handleReset}
+                                />
+                            )}
+                        </div>
                     </div>
                 </main>
 
-                <Footer />
+                <div
+                    ref={footerRef}
+                    className={`transform-gpu transition-[opacity,transform] duration-[520ms] ${EASE_OUT_CLASS} motion-reduce:transition-none motion-reduce:transform-none ${
+                        footerInView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
+                    }`}
+                >
+                    <Footer />
+                </div>
 
                 <CancelModal
                     isOpen={showCancelModal}

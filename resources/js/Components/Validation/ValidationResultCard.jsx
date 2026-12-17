@@ -8,6 +8,21 @@ function formatFileSizeMB(bytes) {
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+function forceWindowScrollTopInstant() {
+    if (typeof window === 'undefined') return;
+
+    try {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    } catch {
+        window.scrollTo(0, 0);
+    }
+
+    if (typeof document !== 'undefined') {
+        if (document.documentElement) document.documentElement.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+    }
+}
+
 export default function ValidationResultCard({ result, onReset }) {
     const [expandedUnits, setExpandedUnits] = useState({});
 
@@ -62,6 +77,47 @@ export default function ValidationResultCard({ result, onReset }) {
             ...prev,
             [unitIndex]: !prev[unitIndex],
         }));
+    };
+
+    const handleResetClick = (event) => {
+        event?.currentTarget?.blur?.();
+
+        const html = typeof document !== 'undefined' ? document.documentElement : null;
+        const body = typeof document !== 'undefined' ? document.body : null;
+        const prevHtmlBehavior = html ? html.style.scrollBehavior : '';
+        const prevBodyBehavior = body ? body.style.scrollBehavior : '';
+
+        const restoreScrollBehavior = () => {
+            if (html) {
+                if (prevHtmlBehavior) {
+                    html.style.scrollBehavior = prevHtmlBehavior;
+                } else {
+                    html.style.removeProperty('scroll-behavior');
+                }
+            }
+            if (body) {
+                if (prevBodyBehavior) {
+                    body.style.scrollBehavior = prevBodyBehavior;
+                } else {
+                    body.style.removeProperty('scroll-behavior');
+                }
+            }
+        };
+
+        if (html) html.style.scrollBehavior = 'auto';
+        if (body) body.style.scrollBehavior = 'auto';
+
+        forceWindowScrollTopInstant();
+        onReset?.();
+
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(() => {
+                forceWindowScrollTopInstant();
+                restoreScrollBehavior();
+            });
+        } else {
+            restoreScrollBehavior();
+        }
     };
 
     const statusCardElement = (
@@ -224,7 +280,7 @@ export default function ValidationResultCard({ result, onReset }) {
         <div className="flex justify-end gap-3">
             <button
                 type="button"
-                onClick={onReset}
+                onClick={handleResetClick}
                 className="rounded-[8px] border border-[#E5E7EB] bg-white px-6 py-2.5 text-sm font-semibold text-[#262626] shadow-sm transition hover:bg-[#FCEBEC] hover:text-[#8B0F14] active:scale-95"
             >
                 Cek Dokumen Lain

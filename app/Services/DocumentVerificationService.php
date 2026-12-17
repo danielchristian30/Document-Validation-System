@@ -210,7 +210,7 @@ class DocumentVerificationService
 
             return [
                 'status'              => 'modified',
-                'title'               => 'Dokumen Telah Dimodifikasi (Tidak Valid)',
+                'title'               => 'Dokumen Telah Dimodifikasi',
                 'summary'             => 'Identitas nomor dokumen ditemukan, namun sidik jari konten SHA-256 tidak cocok dengan versi asli yang ditandatangani.',
                 'cryptographic_valid' => false,
                 'content_intact'      => false,

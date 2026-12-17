@@ -261,17 +261,12 @@ function EmployeeStatus({ isActive }) {
 
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${
                 active
                     ? 'bg-[#1E8E3E]/10 text-[#1E8E3E]'
                     : 'bg-[#D92020]/10 text-[#D92020]'
             }`}
         >
-            <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                    active ? 'bg-[#1E8E3E]' : 'bg-[#D92020]'
-                }`}
-            />
             {active ? 'Aktif' : 'Nonaktif'}
         </span>
     );
